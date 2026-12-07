@@ -225,6 +225,39 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
         </div>
       </div>
 
+      {activeEncounter && (
+        <div className="p-5 sm:p-6 bg-[#FAF7F0] dark:bg-[#191B1E] border border-[#A32C24]/45 dark:border-[#C84B3C]/45 rounded-lg space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
+              <span>{activeEncounter.region} · 山海奇遇</span>
+              <span>请择一念而行</span>
+            </div>
+            <h3 className="font-calligraphy text-2xl text-[#A32C24] dark:text-[#E06C5E]">
+              {activeEncounter.title}
+            </h3>
+            <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200 max-w-prose">
+              {activeEncounter.narrative}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-stone-900/10 dark:border-stone-100/10">
+            {activeEncounter.choices.map((choice, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handlePickChoice(choice)}
+                className="w-full text-left px-4 py-3 min-h-[46px] bg-[#EFEAE0]/75 dark:bg-[#111214]/75 hover:bg-[#EFEAE0] dark:hover:bg-[#111214] border border-stone-900/12 dark:border-stone-100/12 hover:border-[#A32C24]/50 dark:hover:border-[#C84B3C]/50 rounded-md transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
+              >
+                <span className="text-sm font-semibold">{choice.label}</span>
+                <span className="text-xs text-stone-500 dark:text-stone-400 shrink-0">
+                  {choice.riskHint}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 第 5 步：仙途主线（极简主线：目标 + 奖励，按顺序串联领取） */}
       <div className="bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-900/10 dark:border-stone-100/10 pb-3">
@@ -323,39 +356,6 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
           ))}
         </div>
       </div>
-
-      {activeEncounter && (
-        <div className="p-5 sm:p-6 bg-[#FAF7F0] dark:bg-[#191B1E] border border-[#A32C24]/45 dark:border-[#C84B3C]/45 rounded-lg space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-              <span>{activeEncounter.region} · 山海奇遇</span>
-              <span>请择一念而行</span>
-            </div>
-            <h3 className="font-calligraphy text-2xl text-[#A32C24] dark:text-[#E06C5E]">
-              {activeEncounter.title}
-            </h3>
-            <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200 max-w-prose">
-              {activeEncounter.narrative}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-stone-900/10 dark:border-stone-100/10">
-            {activeEncounter.choices.map((choice, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handlePickChoice(choice)}
-                className="w-full text-left px-4 py-3 min-h-[46px] bg-[#EFEAE0]/75 dark:bg-[#111214]/75 hover:bg-[#EFEAE0] dark:hover:bg-[#111214] border border-stone-900/12 dark:border-stone-100/12 hover:border-[#A32C24]/50 dark:hover:border-[#C84B3C]/50 rounded-md transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
-              >
-                <span className="text-sm font-semibold">{choice.label}</span>
-                <span className="text-xs text-stone-500 dark:text-stone-400 shrink-0">
-                  {choice.riskHint}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Monster Hunting */}
       <div className="bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg p-5 sm:p-6 space-y-5">
