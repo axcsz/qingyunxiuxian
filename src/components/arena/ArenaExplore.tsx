@@ -117,9 +117,9 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
     <div className="space-y-6">
       <div className="bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
+          <div className="shrink-0">
             <div className="text-xs text-stone-500 dark:text-stone-400">当前游历地界</div>
-            <h2 className="font-calligraphy text-2xl tracking-wide mt-0.5">
+            <h2 className="font-calligraphy text-2xl tracking-wide mt-0.5 whitespace-nowrap">
               {state.currentRegion}
             </h2>
           </div>
