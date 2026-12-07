@@ -75,7 +75,7 @@ const itemNames = new Set([...itemSec.matchAll(/name:\s*"([^"]+)"/g)].map((m) =>
 console.log("\n[怪物]");
 const monSec = section("MONSTERS_CATALOG");
 const mons = entriesOf(monSec);
-check(mons.length === 32, "怪物总数 32 只", `实得 ${mons.length}`);
+check(mons.length === 48, "怪物总数 48 只", `实得 ${mons.length}`);
 
 // 第 1 步改后数值（simulation-report.md §7.3）：7 只旧怪一字不改
 const OLD_MONSTERS = {
@@ -144,9 +144,9 @@ for (const [tier, top] of Object.entries(perTierTop)) {
 }
 const tierCounts = {};
 for (const m of mons) tierCounts[field(m, "recommendedTier")] = (tierCounts[field(m, "recommendedTier")] ?? 0) + 1;
-console.log(`  INFO  各 tier 怪物数: ${JSON.stringify(tierCounts)}（第 8 步：每段 3–4 只）`);
+console.log(`  INFO  各 tier 怪物数: ${JSON.stringify(tierCounts)}（第 8 步：每段 3–4 只；内容扩充后每段 4–6 只）`);
 for (let t = 1; t <= 10; t++) {
-  check(tierCounts[t] >= 3 && tierCounts[t] <= 4, `tier ${t} 怪物 3–4 只`, `实得 ${tierCounts[t] ?? 0}`);
+  check(tierCounts[t] >= 4 && tierCounts[t] <= 6, `tier ${t} 怪物 4–6 只`, `实得 ${tierCounts[t] ?? 0}`);
 }
 // 第 8 步：12 只新怪奖励贴着同 tier 旧最优怪（不超顶、偏差 ≤20%），加怪只给选择多样性、不加收入。
 const OLD_TIER_TOP = { 5: 1300, 6: 1780, 7: 1980, 8: 2200, 9: 2380, 10: 2620 };
@@ -178,7 +178,7 @@ for (const id of NEW_MONSTERS) {
 console.log("\n[奇遇]");
 const encSec = section("LOCAL_ENCOUNTERS");
 const encs = entriesOf(encSec);
-check(encs.length === 30, "奇遇总数 30 条", `实得 ${encs.length}`);
+check(encs.length === 45, "奇遇总数 45 条", `实得 ${encs.length}`);
 const encTitles = new Set();
 let onceCount = 0;
 const poolByBand = { 炼气: 0, 筑基: 0, 金丹: 0, 元婴: 0, 化神: 0 };

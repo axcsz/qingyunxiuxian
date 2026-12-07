@@ -581,14 +581,14 @@ describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md 
     assert.equal(MAIN_STORY_NODES.filter((n) => n.choices).length, 1, "仅最终节点携带 choices");
   });
 
-  it("怪物 32 只，每 tier 3–4 只", () => {
-    assert.equal(MONSTERS_CATALOG.length, 32);
+  it("怪物 48 只，每 tier 4–6 只", () => {
+    assert.equal(MONSTERS_CATALOG.length, 48);
     const counts: Record<number, number> = {};
     for (const m of MONSTERS_CATALOG) counts[m.recommendedTier] = (counts[m.recommendedTier] ?? 0) + 1;
     for (let t = 1; t <= 10; t++) {
-      assert.ok(counts[t] >= 3 && counts[t] <= 4, `tier ${t} 应有 3–4 只，实得 ${counts[t]}`);
+      assert.ok(counts[t] >= 4 && counts[t] <= 6, `tier ${t} 应有 4–6 只，实得 ${counts[t]}`);
     }
-    assert.deepEqual(counts, { 1: 3, 2: 3, 3: 3, 4: 3, 5: 4, 6: 4, 7: 3, 8: 3, 9: 3, 10: 3 });
+    assert.deepEqual(counts, { 1: 4, 2: 4, 3: 4, 4: 4, 5: 6, 6: 6, 7: 5, 8: 5, 9: 5, 10: 5 });
   });
 
   it("12 只新怪奖励贴着同 tier 旧最优（偏差 ≤20%、不超顶），不抬高收入天花板", () => {
