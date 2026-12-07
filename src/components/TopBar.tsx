@@ -1,7 +1,7 @@
 import React from "react";
-import { Compass, Flame, Gem, Heart, Landmark, Pause, Play, Zap } from "lucide-react";
+import { Compass, Flame, Gem, Heart, Landmark, Pause, Play, Settings, Zap } from "lucide-react";
 
-export type ActiveTab = "chronicle" | "treasures" | "alchemy" | "sect" | "companions";
+export type ActiveTab = "chronicle" | "treasures" | "alchemy" | "sect" | "companions" | "settings";
 
 export const NAV_ITEMS: {
   id: ActiveTab;
@@ -14,6 +14,7 @@ export const NAV_ITEMS: {
   { id: "alchemy", label: "丹器行囊", mobileLabel: "丹器", Icon: Flame },
   { id: "sect", label: "宗门大殿", mobileLabel: "宗门", Icon: Landmark },
   { id: "companions", label: "道友红颜", mobileLabel: "道友", Icon: Heart },
+  { id: "settings", label: "设置", mobileLabel: "设置", Icon: Settings },
 ];
 
 interface TopBarProps {

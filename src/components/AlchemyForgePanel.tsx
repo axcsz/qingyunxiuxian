@@ -6,7 +6,7 @@ import {
   HERB_GARDENS_CATALOG,
   ITEMS_CATALOG,
 } from "../data/cultivationData";
-import { CultivationPathId, GearSlot, PlayerState } from "../types/game";
+import { GearSlot, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
 import { BagPanel } from "./BagPanel";
 import {
@@ -34,9 +34,6 @@ interface AlchemyForgePanelProps {
   onBuyItem: (itemId: string) => void;
   onSellItem: (itemId: string, qty: number) => string;
   onUseItem: (itemId: string) => string;
-  onRerollSpiritRoot: () => string;
-  onSwitchPath: (pathId: CultivationPathId) => string;
-  onResetGame: () => void;
 }
 
 const SLOT_LABELS: Record<GearSlot, string> = {
@@ -60,9 +57,6 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
   onBuyItem,
   onSellItem,
   onUseItem,
-  onRerollSpiritRoot,
-  onSwitchPath,
-  onResetGame,
 }) => {
   const [subTab, setSubTab] = useState<"alchemy" | "forge" | "gear" | "bag" | "market">("alchemy");
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -655,9 +649,6 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
         <BagPanel
           state={state}
           onUseItem={onUseItem}
-          onRerollSpiritRoot={onRerollSpiritRoot}
-          onSwitchPath={onSwitchPath}
-          onResetGame={onResetGame}
         />
       )}
 

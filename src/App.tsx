@@ -8,6 +8,7 @@ import type { ActiveTab } from "./components/TopBar";
 import { CompanionPanel } from "./components/CompanionPanel";
 import { DestinyAwakening } from "./components/DestinyAwakening";
 import { SectPanel } from "./components/SectPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { TreasurePetPanel } from "./components/TreasurePetPanel";
 import { TribulationModal } from "./components/TribulationModal";
 
@@ -346,7 +347,7 @@ export default function App() {
           onToggleMobileStats={() => setMobileStatsExpanded((v) => !v)}
           onToggleTheme={toggleTheme}
           onToggleSound={() => setSoundEnabled((s) => !s)}
-          onOpenAccountModal={() => setShowAccountModal(true)}
+          onOpenSettings={() => setActiveTab("settings")}
           onOpenTribulation={() => setShowTribulation(true)}
         />
 
@@ -414,9 +415,19 @@ export default function App() {
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
               onUseItem={handleUseItem}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <SettingsPanel
+              state={gameState}
+              session={accountSession}
+              sessionNotice={sessionNotice}
               onRerollSpiritRoot={handleRerollSpiritRoot}
               onSwitchPath={handleSwitchPath}
               onResetGame={handleResetGame}
+              onLogout={handleLogoutAccount}
+              onOpenAccountModal={() => setShowAccountModal(true)}
             />
           )}
 
@@ -450,7 +461,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Thumb Navigation Bar */}
       <nav
         aria-label="移动端主导航"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#F6F2E9]/95 dark:bg-[#111214]/95 backdrop-blur-md border-t border-stone-900/10 dark:border-stone-100/10 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#F6F2E9]/95 dark:bg-[#111214]/95 backdrop-blur-md border-t border-stone-900/10 dark:border-stone-100/10 grid grid-cols-6 items-center"
       >
         {NAV_ITEMS.map((tab) => {
           const active = activeTab === tab.id;

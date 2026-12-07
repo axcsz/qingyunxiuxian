@@ -15,7 +15,7 @@ interface DaoBodySidebarProps {
   onToggleMobileStats: () => void;
   onToggleTheme: () => void;
   onToggleSound: () => void;
-  onOpenAccountModal: () => void;
+  onOpenSettings: () => void;
   onOpenTribulation: () => void;
 }
 
@@ -31,7 +31,7 @@ export const DaoBodySidebar: React.FC<DaoBodySidebarProps> = ({
   onToggleMobileStats,
   onToggleTheme,
   onToggleSound,
-  onOpenAccountModal,
+  onOpenSettings,
   onOpenTribulation,
 }) => {
   return (
@@ -275,7 +275,7 @@ export const DaoBodySidebar: React.FC<DaoBodySidebarProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={onOpenAccountModal}
+                  onClick={onOpenSettings}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-[11px] border border-stone-900/15 dark:border-stone-100/15 rounded-sm hover:bg-stone-900/5 dark:hover:bg-stone-100/5 whitespace-nowrap shrink-0"
                 >
                   <UserCheck className="w-3 h-3" />
