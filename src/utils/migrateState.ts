@@ -1,8 +1,10 @@
 import {
   COMPANIONS_CATALOG,
+  ITEMS_CATALOG,
   MONSTERS_CATALOG,
   REALM_STAGES,
   REGIONS,
+  SECT_CATALOG,
   highestUnlockedRegion,
   regionUnlocked,
 } from "../data/cultivationData";
@@ -79,8 +81,39 @@ export function migrateState(parsed: PlayerState): PlayerState {
       ? rawMonster.id
       : (MONSTERS_CATALOG.find((m) => regionUnlocked(m.region, currentTier))?.id ?? "mon_wolf");
 
+  // 表格导入（2026-12-07）：11 个已删旧丹药 ID 映射到最近的表格等价丹，其余未知物品键删除；
+  // 旧功法 ID（tech_*）过滤为新宗门功法表内仍存在的 ID，未命中者视为未学（功法已按表格重做）。
+  const REMOVED_PILL_MAP: Record<string, string> = {
+    pill_blood_recovery: "pill_rejuvenation",
+    pill_clear_mind: "pill_spirit_insight",
+    pill_qi_break: "pill_stabilize_origin",
+    pill_bone_temper: "pill_true_essence",
+    pill_gold_core: "pill_return_origin",
+    pill_jindan_tribulation: "pill_form_gold_core",
+    pill_nascent_soul: "pill_form_nascent_soul",
+    pill_yuanying_tribulation: "pill_form_nascent_soul",
+    pill_huashen_tribulation: "pill_deity_transformation",
+    pill_longevity: "pill_extend_life",
+    pill_lianxu_tribulation: "pill_overcome_adversity",
+  };
+  const migratedInventory: Record<string, number> = {};
+  for (const [id, count] of Object.entries(parsed.inventory ?? {})) {
+    if (count <= 0) continue;
+    const target = REMOVED_PILL_MAP[id] ?? id;
+    if (!ITEMS_CATALOG[target]) continue;
+    migratedInventory[target] = (migratedInventory[target] ?? 0) + count;
+  }
+  const knownTechniqueIds = new Set(
+    SECT_CATALOG.flatMap((sect) => sect.techniques.map((t) => t.id))
+  );
+  const migratedTechniques = (parsed.learnedTechniques ?? []).filter((id) =>
+    knownTechniqueIds.has(id)
+  );
+
   return {
     ...parsed,
+    inventory: migratedInventory,
+    learnedTechniques: migratedTechniques,
     race: parsed.race ?? "human",
     cultivationPath: parsed.cultivationPath ?? "sword",
     realmIndex: clampedRealmIndex,
