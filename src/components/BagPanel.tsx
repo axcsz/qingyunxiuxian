@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ITEMS_CATALOG } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
 import { itemGradeLabel, pillFullGradeLabel } from "../utils/pillGrade";
+import { compareItems } from "../utils/listSort";
 
 interface BagPanelProps {
   state: PlayerState;
@@ -14,10 +15,12 @@ export const BagPanel: React.FC<BagPanelProps> = ({
 }) => {
   const [notice, setNotice] = useState<string | null>(null);
 
+  // 行囊按分类分组（丹药→灵草→矿石→内丹→杂物），组内按品级、价格从低到高。
   const ownedItems = Object.entries(state.inventory)
     .filter(([, count]) => count > 0)
     .map(([id, count]) => ({ item: ITEMS_CATALOG[id], count }))
-    .filter((entry) => Boolean(entry.item));
+    .filter((entry) => Boolean(entry.item))
+    .sort((a, b) => compareItems(a.item, b.item));
 
   const pillToxicity = state.pillToxicity ?? 0;
   const buff = state.activeCombatBuff;

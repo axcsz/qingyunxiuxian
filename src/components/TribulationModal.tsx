@@ -153,7 +153,9 @@ export const TribulationModal: React.FC<TribulationModalProps> = ({
                     {requiresTribulation ? "天劫成率推演" : "破境成率推演"}
                   </h3>
                   <div className="divide-y divide-stone-900/10 dark:divide-stone-100/10 border border-stone-900/10 dark:border-stone-100/10 rounded-md">
-                    {derived.tribulationBreakdown.map((item) => (
+                    {[...derived.tribulationBreakdown]
+                      .sort((a, b) => a.value - b.value)
+                      .map((item) => (
                       <div
                         key={item.label}
                         className="flex items-center justify-between px-3.5 py-2 text-xs"

@@ -9,6 +9,7 @@ import {
 import { GearSlot, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
 import { itemGradeLabel, pillFullGradeLabel, pillGradeLabel } from "../utils/pillGrade";
+import { compareGearByTier, compareItems, compareRecipes } from "../utils/listSort";
 import { BagPanel } from "./BagPanel";
 import {
   Backpack,
@@ -106,7 +107,9 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
     }))
     .filter((entry): entry is { owned: NonNullable<PlayerState["gear"]>[string]; def: (typeof DHARMA_GEAR_CATALOG)[number] } =>
       Boolean(entry.def)
-    );
+    )
+    // 已有法装按器阶、价格从低到高。
+    .sort((a, b) => compareGearByTier(a.def, b.def));
 
   return (
     <div className="space-y-6">
@@ -242,7 +245,9 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
             {derived.alchemyBreakdown.length > 0 && (
               <div className="pt-3 border-t border-stone-900/8 dark:border-stone-100/8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-400">
                 <span className="font-medium text-stone-800 dark:text-stone-200">成丹加成来源：</span>
-                {derived.alchemyBreakdown.map((item) => (
+                {[...derived.alchemyBreakdown]
+                .sort((a, b) => a.value - b.value)
+                .map((item) => (
                   <span key={item.label} className="font-num text-[#2D5A4C] dark:text-[#6EC2A3]">
                     {item.label} +{item.value}%
                   </span>
@@ -323,7 +328,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
 
           {/* 2-Column Recipe Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {ALCHEMY_RECIPES.map((recipe) => {
+            {[...ALCHEMY_RECIPES].sort(compareRecipes).map((recipe) => {
               const rate = Math.min(98, recipe.baseSuccessRate + derived.alchemySuccessBonus);
               const missingIngredients = recipe.ingredients.filter(
                 (ing) => (state.inventory[ing.itemId] ?? 0) < ing.count
@@ -671,7 +676,9 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
               百草灵材 · 矿石杂货
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {marketItemIds.map((id) => {
+              {[...marketItemIds]
+                .sort((a, b) => compareItems(ITEMS_CATALOG[a], ITEMS_CATALOG[b]))
+                .map((id) => {
                 const item = ITEMS_CATALOG[id];
                 if (!item) return null;
                 const owned = state.inventory[id] ?? 0;
@@ -725,7 +732,13 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
               仙坊器阁 · 护道法装
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {marketGearIds.map((gid) => {
+              {[...marketGearIds]
+                .sort((a, b) => {
+                  const ga = DHARMA_GEAR_CATALOG.find((g) => g.id === a);
+                  const gb = DHARMA_GEAR_CATALOG.find((g) => g.id === b);
+                  return ga && gb ? compareGearByTier(ga, gb) : 0;
+                })
+                .map((gid) => {
                 const gear = DHARMA_GEAR_CATALOG.find((g) => g.id === gid);
                 if (!gear) return null;
                 const alreadyOwned = Boolean(state.gear?.[gid]);
@@ -775,6 +788,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {Object.entries(state.inventory)
                   .filter(([id, count]) => count > 0 && Boolean(ITEMS_CATALOG[id]))
+                  .sort(([idA], [idB]) => compareItems(ITEMS_CATALOG[idA], ITEMS_CATALOG[idB]))
                   .map(([id, count]) => {
                     const item = ITEMS_CATALOG[id];
                     const unitPrice = Math.max(5, Math.floor(item.price * 0.6));

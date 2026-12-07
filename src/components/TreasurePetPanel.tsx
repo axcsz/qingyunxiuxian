@@ -5,6 +5,7 @@ import {
   SPIRIT_TREASURES_CATALOG,
 } from "../data/cultivationData";
 import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP } from "../types/game";
+import { comparePets, compareTreasures } from "../utils/listSort";
 import { Gem, PawPrint, Sparkles, Shield, Swords } from "lucide-react";
 
 interface TreasurePetPanelProps {
@@ -120,7 +121,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
 
           {/* Treasure List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {SPIRIT_TREASURES_CATALOG.map((def) => {
+            {[...SPIRIT_TREASURES_CATALOG].sort(compareTreasures).map((def) => {
               const owned = (state.treasures ?? {})[def.id];
               const scale = owned ? 1 + (owned.level - 1) * 0.35 : 1;
               const atk = Math.round(def.baseAttack * scale);
@@ -211,7 +212,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {SPIRIT_PETS_CATALOG.map((def) => {
+            {[...SPIRIT_PETS_CATALOG].sort(comparePets).map((def) => {
               const owned = (state.pets ?? {})[def.id];
               const scale = owned ? 1 + (owned.level - 1) * 0.28 : 1;
               const petAtk = Math.round(def.baseAttack * scale);

@@ -15,6 +15,10 @@ const GRADE_BY_RARITY: Record<SpiritRootRarity, number> = {
   "仙品": 6,
 };
 
+export function rarityGrade(rarity: SpiritRootRarity): number {
+  return GRADE_BY_RARITY[rarity];
+}
+
 export function pillGradeLabel(rarity: SpiritRootRarity, quality: PillQuality = "中品"): string {
   return `${GRADE_BY_RARITY[rarity]}品·${quality}`;
 }

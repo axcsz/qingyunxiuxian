@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ITEMS_CATALOG, REALM_STAGES } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
+import { compareItems } from "../utils/listSort";
 import { Compass, Gift, Heart, MessageCircle, Swords } from "lucide-react";
 
 interface CompanionPanelProps {
@@ -39,7 +40,14 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
   onQuickDiscuss,
   onUpdateCompanionChat,
 }) => {
-  const companionList = Object.values(state.companionProfiles ?? {});
+  // 道友名册按道友境界从低到高，再按好感从低到高（原为结识顺序）。
+  const companionList = Object.values(state.companionProfiles ?? {}).sort((a, b) => {
+    const ra = state.companions[a.id]?.realmIndex ?? 0;
+    const rb = state.companions[b.id]?.realmIndex ?? 0;
+    const fa = state.companions[a.id]?.affinity ?? 0;
+    const fb = state.companions[b.id]?.affinity ?? 0;
+    return ra - rb || fa - fb || a.name.localeCompare(b.name, "zh");
+  });
   const [selectedId, setSelectedId] = useState(companionList[0]?.id ?? "su_qinxin");
   const [messageInput, setMessageInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -52,7 +60,8 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
   const giftableItems = Object.entries(state.inventory)
     .filter(([, count]) => count > 0)
     .map(([id]) => ITEMS_CATALOG[id])
-    .filter(Boolean);
+    .filter(Boolean)
+    .sort(compareItems);
 
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();

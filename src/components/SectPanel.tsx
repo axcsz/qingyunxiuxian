@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { SECT_CATALOG, SECT_RANKS } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
+import { compareTechniques } from "../utils/listSort";
 import { Award, BookOpen, Compass, Shield } from "lucide-react";
 
 interface SectPanelProps {
@@ -176,7 +177,7 @@ export const SectPanel: React.FC<SectPanelProps> = ({
           藏经阁 · 宗门秘典
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {currentSect.techniques.map((tech) => {
+          {[...currentSect.techniques].sort(compareTechniques).map((tech) => {
             const learned = state.learnedTechniques.includes(tech.id);
             const canLearn = !learned && state.sectContribution >= tech.costContribution;
             return (
