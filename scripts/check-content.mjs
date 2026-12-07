@@ -390,6 +390,66 @@ check(
 );
 
 
+// ---------- 4b. 余下 5 颗丹（2026-12-08 导入；DY028/DY037/DY038/DY047/DY048） ----------
+console.log("\n[余下 5 颗丹]");
+const FIVE_PILLS = {
+  pill_shenxing: { name: "神行丹", rarity: "凡品", price: 35, toxicity: 6 },
+  pill_bigu: { name: "辟谷丹", rarity: "凡品", price: 10, toxicity: 2 },
+  pill_duanchang: { name: "断肠丹", rarity: "凡品", price: 60, toxicity: 0 },
+  pill_huagong: { name: "化功散", rarity: "灵品", price: 400, toxicity: 0 },
+  pill_dingyan: { name: "定颜丹", rarity: "灵品", price: 1000, toxicity: 5 },
+};
+const FIVE_PILL_EXTRAS = {
+  pill_shenxing: ["combatBuff", "dodgePct"],
+  pill_duanchang: ["poisonKind", "poisonDotPct"],
+  pill_huagong: ["poisonKind"],
+  pill_dingyan: ["faceFreeze", "lifetimeLimit"],
+};
+for (const [id, want] of Object.entries(FIVE_PILLS)) {
+  const m = itemSec.match(new RegExp(`${id}:\\s*\\{([\\s\\S]*?)\\n  \\},`));
+  check(!!m, `丹药存在: ${want.name}`, id);
+  if (!m) continue;
+  const blk = m[1];
+  check(field(blk, "name") === want.name, `丹药名: ${id}`, field(blk, "name"));
+  check(field(blk, "rarity") === want.rarity, `丹药品级: ${want.name}`, field(blk, "rarity"));
+  check(field(blk, "price") === want.price, `丹药坊市价（表格原文）: ${want.name}`, `${field(blk, "price")}`);
+  check(field(blk, "toxicity") === want.toxicity, `丹药丹毒（表格原文）: ${want.name}`, `${field(blk, "toxicity")}`);
+  check(field(blk, "category") === "pill", `丹药分类 pill: ${want.name}`);
+  for (const key of FIVE_PILL_EXTRAS[id] ?? []) {
+    check(blk.includes(key), `丹药带 ${key} 字段: ${want.name}`, id);
+  }
+  check(!/cultivationPct/.test(blk), `不带 cultivationPct（25 味计数不变）: ${want.name}`, id);
+}
+check(field(itemSec.match(/pill_duanchang:\s*\{([\s\S]*?)\n  \},/)[1], "poisonDotPct") === 5, "断肠丹每回合 5% 最大气血", "poisonDotPct 5");
+const FIVE_MATS = ["herb_shenxingcao", "herb_gulingcao", "herb_duanchangcao", "core_dunang", "herb_huagongcao", "herb_fuxinhua", "herb_dingyanhua"];
+for (const id of FIVE_MATS) check(itemIds.has(id), `材料存在: ${id}`);
+const recipeSec = section("ALCHEMY_RECIPES");
+const recipes = entriesOf(recipeSec);
+const FIVE_RECIPES = {
+  recipe_pill_shenxing: { pillId: "pill_shenxing", rate: 80 },
+  recipe_pill_bigu: { pillId: "pill_bigu", rate: 90 },
+  recipe_pill_duanchang: { pillId: "pill_duanchang", rate: 70 },
+  recipe_pill_huagong: { pillId: "pill_huagong", rate: 60 },
+  recipe_pill_dingyan: { pillId: "pill_dingyan", rate: 60 },
+};
+for (const [rid, want] of Object.entries(FIVE_RECIPES)) {
+  const r = recipes.find((e) => field(e, "id") === rid);
+  check(!!r, `丹方存在: ${rid}`);
+  if (!r) continue;
+  check(field(r, "pillId") === want.pillId, `丹方指向: ${rid}`, field(r, "pillId"));
+  check(field(r, "baseSuccessRate") === want.rate, `丹方成功率（表格原文）: ${rid}`, `${field(r, "baseSuccessRate")}`);
+  check(field(r, "spiritStoneCost") === 8, `丹方灵石成本 8（1–2 品规律）: ${rid}`);
+  const ings = [...r.matchAll(/itemId:\s*"([^"]+)"/g)].map((m) => m[1]);
+  check(ings.length > 0, `丹方有材料: ${rid}`, ings.join(" + "));
+  for (const ing of ings) check(itemIds.has(ing), `丹方材料在物品表内: ${rid} → ${ing}`);
+}
+// 毒囊掉落：碧毒蛇 / 毒瘴蟾（炼气可刷，断肠丹材料线）
+for (const monId of ["mon_ys004", "mon_ys005"]) {
+  const m = mons.find((e) => field(e, "id") === monId);
+  check(!!m && m.includes('"core_dunang"'), `毒囊掉落: ${monId}`);
+}
+
+
 // ---------- 5. 灵宝 / 法装 / 地点（表格导入） ----------
 console.log("\n[灵宝 / 法装 / 地点]");
 const trSec = section("SPIRIT_TREASURES_CATALOG");

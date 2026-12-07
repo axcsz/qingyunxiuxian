@@ -424,6 +424,7 @@ function getSaveValidationError(rawState: unknown): string | null {
     ["luck", 0, SAVE_NUM_LIMITS.luck],
     ["karma", -SAVE_NUM_LIMITS.karma, SAVE_NUM_LIMITS.karma],
     ["ageYears", 0, SAVE_NUM_LIMITS.ageYears],
+    ["faceFixedAge", 0, SAVE_NUM_LIMITS.ageYears], // 定颜丹定格年龄（2026-12-08 新增）
     ["maxLifespan", 0, SAVE_NUM_LIMITS.maxLifespan],
     ["caveArrayLevel", 1, SAVE_NUM_LIMITS.caveArrayLevel],
     ["gachaDrawsLeft", 0, SAVE_NUM_LIMITS.gachaDrawsLeft],
@@ -483,6 +484,17 @@ function getSaveValidationError(rawState: unknown): string | null {
         }
       }
     }
+  }
+
+  // 涂毒备战（2026-12-08 新增）：kind 仅限 seal/dot；dotPct 1–100（品质缩放后最大 9%）
+  if (s.armedPoison !== undefined) {
+    const p = s.armedPoison as Record<string, unknown>;
+    if (!isRecord(p)) return "涂毒备战须为对象。";
+    if (p.kind !== "seal" && p.kind !== "dot") return "涂毒备战种类非法。";
+    if (p.dotPct !== undefined && !isNumInRange(p.dotPct, 1, 100)) {
+      return "涂毒备战断肠毒百分比超出合法范围。";
+    }
+    if (typeof p.label !== "string" || p.label.length > 64) return "涂毒备战名称非法。";
   }
 
   // 本命法宝：品阶 0–4（5 档），等级 ≤ 9,999，攻/防加成 ≤ 999,999，渡劫庇护 ≤ 9,999

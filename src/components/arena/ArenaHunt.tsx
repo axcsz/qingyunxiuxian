@@ -2,6 +2,7 @@ import React from "react";
 import { MONSTERS_CATALOG, regionUnlocked } from "../../data/cultivationData";
 import { BattleReport, PlayerState } from "../../types/game";
 import type { DerivedStats } from "../../utils/gameCalculations";
+import { tierLabel } from "../../utils/tierLabel";
 import { Pause, Play, Swords } from "lucide-react";
 
 interface ArenaHuntProps {
@@ -88,7 +89,7 @@ export const ArenaHunt: React.FC<ArenaHuntProps> = ({
           >
             <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
               <span>
-                {mon.realmLabel}
+                {tierLabel(mon.recommendedTier)} · {mon.realmLabel}
                 {matchesTier ? " · 契合当前" : ""}
               </span>
               <span className="font-num">血 {mon.hp}</span>
@@ -106,7 +107,7 @@ export const ArenaHunt: React.FC<ArenaHuntProps> = ({
     <div className="pt-4 border-t border-stone-900/10 dark:border-stone-100/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1">
         <div className="text-xs text-stone-500 dark:text-stone-400">
-          出没地界：{selectedMonster.region} · 攻{" "}
+          出没地界：{selectedMonster.region} · {tierLabel(selectedMonster.recommendedTier)} · 攻{" "}
           <span className="font-num">{selectedMonster.attack}</span> · 防{" "}
           <span className="font-num">{selectedMonster.defense}</span>
         </div>

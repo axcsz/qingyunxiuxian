@@ -271,6 +271,18 @@ export const handleUseItem = (
   const toxMult = useQuality ? qualityToxicityMultiplier(useQuality) : 1;
   const scaledToxicity = Math.round((item.toxicity ?? 0) * toxMult);
 
+  // 毒丹（化功散/断肠丹）：不服食，行囊中使用即“涂毒备战”，下一场刷怪战斗带毒；
+  // 新毒替换旧毒（单槽，与战斗增益同口径）。断肠毒按品质缩放（下 4%/中 5%/上 6.5%/极 9%），封印为二元效果不缩放。
+  const armedPoison = item.poisonKind
+    ? {
+        kind: item.poisonKind,
+        ...(item.poisonKind === "dot"
+          ? { dotPct: Math.max(1, Math.round((item.poisonDotPct ?? 5) * qMult * 10) / 10) }
+          : {}),
+        label: item.name,
+      }
+    : undefined;
+
   const mult = (1 + ctx.derived.pillEffectBonusPct / 100) * qMult;
   // 第 7 步：丹药修为 = 当前阶 required × cultivationPct（旧固定 cultivationGain 不再用于结算）。
   let cultAdd = Math.round(
@@ -350,6 +362,14 @@ export const handleUseItem = (
   if (bonusHpGain > 0) parts.push(`气血上限 +${bonusHpGain}%`);
   if (rootNote) parts.push(rootNote);
   if (item.combatBuff) parts.push(`得【${item.combatBuff.label}】增益`);
+  if (armedPoison) {
+    parts.push(
+      armedPoison.kind === "seal"
+        ? "下一场讨伐，封住妖兽灵力、使其无法反扑"
+        : `下一场讨伐，妖兽每回合掉 ${armedPoison.dotPct}% 最大气血（5 回合）`
+    );
+  }
+  if (item.faceFreeze) parts.push(`容颜定格在 ${Math.floor(state.ageYears)} 岁`);
   if (item.petLevelUp && activePetEntry) {
     const petName =
       SPIRIT_PETS_CATALOG.find((p) => p.id === activePetEntry.petId)?.name ?? activePetEntry.petId;
@@ -363,7 +383,10 @@ export const handleUseItem = (
     parts.push("根骨已至上限，气血未再提升");
   }
 
-  const msg = `服食炼化【${item.name}】${useQuality ? `（${useQuality}）` : ""}：${parts.join("，") || "灵气入脉，神清气爽"}！`;
+  // 毒丹不服食，文案用“涂毒备战”；其余丹药沿用“服食炼化”。
+  const msg = armedPoison
+    ? `以【${item.name}】${useQuality ? `（${useQuality}）` : ""}涂毒备战：${parts.join("，") || "毒已备好"}！`
+    : `服食炼化【${item.name}】${useQuality ? `（${useQuality}）` : ""}：${parts.join("，") || "灵气入脉，神清气爽"}！`;
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
@@ -403,6 +426,8 @@ export const handleUseItem = (
         activeCombatBuff: item.combatBuff
           ? { ...item.combatBuff, expiresAt: now + item.combatBuff.durationMs }
           : prev.activeCombatBuff,
+        armedPoison: armedPoison ?? prev.armedPoison,
+        faceFixedAge: item.faceFreeze ? Math.floor(prev.ageYears) : prev.faceFixedAge,
         pillUseCounts: nextCounts,
         bonusMaxHpPct: Math.min(30, (prev.bonusMaxHpPct ?? 0) + bonusHpGain),
       },

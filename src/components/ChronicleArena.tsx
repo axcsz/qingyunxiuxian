@@ -9,18 +9,21 @@ import {
   TrialGroundId,
 } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
+import { MONSTERS_CATALOG } from "../data/cultivationData";
 import {
   Activity,
   BookOpen,
   Compass,
   Landmark,
   Layers,
+  MapPin,
   Mountain,
   Swords,
   Wind,
 } from "lucide-react";
 import { ArenaExplore } from "./arena/ArenaExplore";
 import { ArenaHunt } from "./arena/ArenaHunt";
+import { ArenaPlaces } from "./arena/ArenaPlaces";
 import { ArenaMeridians } from "./arena/ArenaMeridians";
 import { ArenaRuins } from "./arena/ArenaRuins";
 import { ArenaSecretRealms } from "./arena/ArenaSecretRealms";
@@ -72,10 +75,18 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
   onDivineFortune,
 }) => {
   const [subMode, setSubMode] = useState<
-    "explore" | "hunt" | "secret_realm" | "ruins" | "trials" | "meridian"
+    "explore" | "hunt" | "places" | "secret_realm" | "ruins" | "trials" | "meridian"
   >("explore");
   const [notice, setNotice] = useState<string | null>(null);
   const [showRealmAtlas, setShowRealmAtlas] = useState(false);
+
+  // 山海图志跳刷怪：选定妖兽并切到“山野刷怪”子页。
+  const handleJumpToHunt = (monsterId: string) => {
+    onSelectMonster(monsterId);
+    setSubMode("hunt");
+    const mon = MONSTERS_CATALOG.find((m) => m.id === monsterId);
+    setNotice(mon ? `已选定【${mon.name}】，可直接讨伐。` : null);
+  };
 
   const totalTrialFloorsCleared =
     getClearedFloor(state, "demon_tower") +
@@ -117,6 +128,22 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
           >
             <Swords className="w-3.5 h-3.5" />
             山野刷怪
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubMode("places");
+              setNotice(null);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
+              subMode === "places"
+                ? "bg-[#FAF7F0] dark:bg-[#111214] text-stone-900 dark:text-stone-100 shadow-xs"
+                : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            山海图志
           </button>
 
           <button
@@ -238,6 +265,15 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
           onSelectMonster={onSelectMonster}
           onFightMonster={onFightMonster}
           onToggleAutoHunt={onToggleAutoHunt}
+        />
+      )}
+
+      {subMode === "places" && (
+        <ArenaPlaces
+          state={state}
+          derived={derived}
+          onChangeRegion={onChangeRegion}
+          onJumpToHunt={handleJumpToHunt}
         />
       )}
 

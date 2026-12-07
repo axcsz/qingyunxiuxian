@@ -160,11 +160,23 @@ export const DaoBodySidebar: React.FC<DaoBodySidebarProps> = ({
                   {derived.isInfiniteLifespan ? (
                     <dd className="font-num font-medium text-[#2D5A4C] dark:text-[#6EC2A3]">
                       {Math.floor(state.ageYears)} 岁 · 寿元无限
+                      {state.faceFixedAge != null && (
+                        <span className="text-[11px] text-[#A32C24] dark:text-[#E06C5E]">
+                          {" "}
+                          · 定颜 {Math.floor(state.faceFixedAge)} 岁
+                        </span>
+                      )}
                     </dd>
                   ) : (
                     <dd className="font-num">
                       {Math.floor(state.ageYears)} / {state.maxLifespan} 年{" "}
                       <span className="text-[11px] text-stone-400">· 60秒/年</span>
+                      {state.faceFixedAge != null && (
+                        <span className="text-[11px] text-[#A32C24] dark:text-[#E06C5E]">
+                          {" "}
+                          · 定颜 {Math.floor(state.faceFixedAge)} 岁
+                        </span>
+                      )}
                     </dd>
                   )}
                 </div>

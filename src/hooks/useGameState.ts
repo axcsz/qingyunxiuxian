@@ -413,7 +413,13 @@ useEffect(() => {
       const d = computeDerivedStats(prev);
       const monster =
         MONSTERS_CATALOG.find((m) => m.id === prev.selectedMonsterId) ?? MONSTERS_CATALOG[0];
-      const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(prev, d, monster);
+      const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(
+        prev,
+        d,
+        monster,
+        // 涂毒备战：本场战斗带毒（化功散/断肠丹），无论胜负都消耗。
+        prev.armedPoison
+      );
       setLastBattle(report);
 
       const nextInv = { ...prev.inventory };
@@ -485,6 +491,7 @@ useEffect(() => {
         pets: nextPets,
         companionProfiles: nextProfiles,
         companions: nextCompanions,
+        armedPoison: undefined,
         chronicles: [entry, ...prev.chronicles].slice(0, 60),
       };
     });

@@ -77,6 +77,8 @@ export interface CombatBuffDef {
   defensePct?: number;
   critPct?: number;
   critDamagePct?: number;
+  /** 闪避百分比（神行丹 +5）：战斗中闪避妖兽反扑的概率。 */
+  dodgePct?: number;
   insightPct?: number;
   /** 增益持续毫秒（写在丹药上）；玩家身上的生效实例另存 expiresAt。 */
   durationMs: number;
@@ -125,6 +127,12 @@ export interface GameItem {
   revivePill?: boolean;
   /** 战斗/悟性临时增益（单槽，服用新丹替换旧增益）。 */
   combatBuff?: CombatBuffDef;
+  /** 毒丹（化功散/断肠丹）：行囊中使用后“涂毒备战”，下一场刷怪战斗带毒，用后消耗。 */
+  poisonKind?: "seal" | "dot";
+  /** 断肠丹：每回合掉目标最大气血百分比（中品基准 5，按品质缩放）。 */
+  poisonDotPct?: number;
+  /** 定颜丹：服下后容颜定格在服丹时刻（只作展示，不影响寿元流速）。 */
+  faceFreeze?: boolean;
   /** 气血上限加成百分比（塑骨/淬骨/洗髓/造化丹根骨项），与 bonusMaxHpPct 共用 +30 上限。 */
   bonusMaxHpPct?: number;
   price: number;
@@ -586,11 +594,22 @@ export interface ActiveCombatBuff {
   defensePct?: number;
   critPct?: number;
   critDamagePct?: number;
+  /** 闪避百分比（神行丹 +5）：战斗中闪避妖兽反扑的概率。 */
+  dodgePct?: number;
   insightPct?: number;
   expiresAt: number;
   label: string;
   weakness?: { attackPct: number; durationMs: number };
   hpLossOnEndPct?: number;
+}
+
+/** 涂毒备战（PlayerState.armedPoison）：行囊中毒丹使用后，下一场刷怪战斗带毒，用后消耗。 */
+export interface ArmedPoison {
+  /** seal：化功散，封住妖兽灵力、使其无法反扑；dot：断肠丹，每回合掉血。 */
+  kind: "seal" | "dot";
+  /** 断肠丹：每回合掉目标最大气血百分比（已按服下那颗的品质缩放）。 */
+  dotPct?: number;
+  label: string;
 }
 
 export interface ActiveFortune {
@@ -670,6 +689,10 @@ export interface PlayerState {
   pillToxicity?: number;
   /** 单槽战斗增益（服新丹替换旧增益，含养神丹与战斗丹互斥）；到期后按 weakness/hpLossOnEndPct 结算。 */
   activeCombatBuff?: ActiveCombatBuff;
+  /** 涂毒备战（化功散/断肠丹）：下一场刷怪战斗带毒，用后消耗；试炼/秘境不消耗。 */
+  armedPoison?: ArmedPoison;
+  /** 定颜丹定格的容颜年龄（岁）：只作展示，寿元流速与大限判定仍按 ageYears。 */
+  faceFixedAge?: number;
   /** 各丹药终身已服颗数（lifetimeLimit 校验用）。 */
   pillUseCounts?: Record<string, number>;
   /** 根骨气血上限加成百分比（塑骨/淬骨/洗髓/造化丹），上限 +30%。 */

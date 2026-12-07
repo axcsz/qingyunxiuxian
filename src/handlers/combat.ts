@@ -38,7 +38,13 @@ export const handleFightMonster = (ctx: HandlerCtx, monsterId: string) => {
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const d = computeDerivedStats(prev);
-    const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(prev, d, monster);
+    const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(
+      prev,
+      d,
+      monster,
+      // 涂毒备战：本场战斗带毒（化功散/断肠丹），无论胜负都消耗。
+      prev.armedPoison
+    );
     ctx.setLastBattle(report);
     inkAudio.playChime(report.victory ? 659.25 : 220, 0.2);
 
@@ -101,6 +107,7 @@ export const handleFightMonster = (ctx: HandlerCtx, monsterId: string) => {
         pets: nextPets,
         companionProfiles: nextProfiles,
         companions: nextCompanions,
+        armedPoison: undefined,
       },
       "讨伐",
       logMsg

@@ -13,6 +13,7 @@ import {
   ActiveFortune,
   AncientRuinDef,
   AncientRuinResult,
+  ArmedPoison,
   ArtifactTier,
   BattleReport,
   CultivationPathDef,
@@ -50,6 +51,8 @@ export interface DerivedStats {
   critChancePct: number;
   /** 暴击伤害加成百分比（战斗增益，如噬魂丹 +100；暴击倍率 = 1.65 × (1 + critDamagePct/100)）。 */
   critDamagePct: number;
+  /** 闪避概率百分比（战斗增益，如神行丹 +5；妖兽/守关者反扑有此概率落空）。 */
+  dodgeChancePct: number;
   alchemySuccessBonus: number;
   alchemyBreakdown: { label: string; value: number }[];
   pillEffectBonusPct: number;
@@ -472,6 +475,8 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
       (activeBuff?.critPct ?? 0)
   );
   const critDamagePct = activeBuff?.critDamagePct ?? 0;
+  // 闪避（神行丹 +5）：只一个来源，封顶 50% 兜底。
+  const dodgeChancePct = Math.min(50, activeBuff?.dodgePct ?? 0);
 
   const alchemyBreakdown: { label: string; value: number }[] = [];
   const levelAlch = (state.alchemyLevel - 1) * 5;
@@ -654,6 +659,7 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
     effectiveMana,
     critChancePct,
     critDamagePct,
+    dodgeChancePct,
     alchemySuccessBonus,
     alchemyBreakdown,
     pillEffectBonusPct: pathDef.pillEffectBonusPct,
@@ -689,7 +695,9 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
 export function simulateMonsterBattle(
   state: PlayerState,
   derived: DerivedStats,
-  monster: MonsterDef
+  monster: MonsterDef,
+  // 涂毒备战（化功散/断肠丹）：调用方从 PlayerState.armedPoison 传入，用后由调用方清除。
+  poison?: ArmedPoison
 ): {
   report: BattleReport;
   itemIdsDropped: string[];
@@ -725,10 +733,25 @@ export function simulateMonsterBattle(
       if (monsterHp <= 0) break;
     }
 
-    // 第 7 步：防御减免后不低于怪攻 10%（见 incomingMonsterDamage）。
-    const monsterDmg = incomingMonsterDamage(monster.attack, derived.effectiveDefense, 2);
-    playerHp = Math.max(0, playerHp - monsterDmg);
-    rounds.push(`妖兽【${monster.name}】反扑造成 ${monsterDmg} 点伤势，你余血 ${playerHp}。`);
+    // 断肠丹：每回合掉目标最大气血，可致死；只前 5 回合发作。
+    if (poison?.kind === "dot" && turn <= 5) {
+      const dotDmg = Math.max(1, Math.round((monster.hp * (poison.dotPct ?? 5)) / 100));
+      monsterHp = Math.max(0, monsterHp - dotDmg);
+      rounds.push(`断肠毒发作，妖兽气血 -${dotDmg}（第${turn}回合）。`);
+      if (monsterHp <= 0) break;
+    }
+
+    // 化功散：封住妖兽灵力，本场无法反扑；神行丹闪避：反扑有概率落空。
+    if (poison?.kind === "seal") {
+      if (turn === 1) rounds.push(`化功散封住妖兽灵力，反扑无力！`);
+    } else if (Math.random() * 100 < (derived.dodgeChancePct ?? 0)) {
+      rounds.push(`身法如风，闪过妖兽反扑！`);
+    } else {
+      // 第 7 步：防御减免后不低于怪攻 10%（见 incomingMonsterDamage）。
+      const monsterDmg = incomingMonsterDamage(monster.attack, derived.effectiveDefense, 2);
+      playerHp = Math.max(0, playerHp - monsterDmg);
+      rounds.push(`妖兽【${monster.name}】反扑造成 ${monsterDmg} 点伤势，你余血 ${playerHp}。`);
+    }
 
     turn += 1;
   }
@@ -811,9 +834,14 @@ export function simulateTowerBattle(
       if (bossHp <= 0) break;
     }
 
-    const bossDmg = incomingMonsterDamage(floorDef.attack, derived.effectiveDefense, 3);
-    playerHp = Math.max(0, playerHp - bossDmg);
-    rounds.push(`镇塔者【${floorDef.guardianName}】反击 ${bossDmg} 点伤势，你余血 ${playerHp}。`);
+    // 神行丹闪避：守关者反击有概率落空。
+    if (Math.random() * 100 < (derived.dodgeChancePct ?? 0)) {
+      rounds.push(`身法如风，闪过镇塔者反击！`);
+    } else {
+      const bossDmg = incomingMonsterDamage(floorDef.attack, derived.effectiveDefense, 3);
+      playerHp = Math.max(0, playerHp - bossDmg);
+      rounds.push(`镇塔者【${floorDef.guardianName}】反击 ${bossDmg} 点伤势，你余血 ${playerHp}。`);
+    }
     turn += 1;
   }
 

@@ -116,7 +116,7 @@ export const BagPanel: React.FC<BagPanelProps> = ({
                     onClick={() => setNotice(onUseItem(item.id, quality))}
                     className="px-3.5 py-2 min-h-[38px] text-xs font-medium bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 rounded-md hover:opacity-90 whitespace-nowrap shrink-0"
                   >
-                    {item.id === "herb_lingzhi" ? "服食延寿" : "服下炼化"}
+                    {item.id === "herb_lingzhi" ? "服食延寿" : item.poisonKind ? "涂毒备战" : "服下炼化"}
                   </button>
                 )}
               </div>
