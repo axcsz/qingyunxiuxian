@@ -1,0 +1,312 @@
+// 第 5 步内容检查：怪物 / 奇遇 / 主线数量、字段完整、无重复 id、数值落在模拟表区间内。
+// 纯 Node，不引用 TS/游戏代码；用正则解析 src/data/cultivationData.ts。
+// 用法：node scripts/check-content.mjs（退出码 0 = 全部通过）
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const src = readFileSync(join(root, "src/data/cultivationData.ts"), "utf8");
+
+let failures = 0;
+let checks = 0;
+function check(ok, label, detail = "") {
+  checks++;
+  if (ok) console.log(`  PASS  ${label}${detail ? ` — ${detail}` : ""}`);
+  else {
+    failures++;
+    console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+function section(name) {
+  const start = src.indexOf(`export const ${name}`);
+  const end = src.indexOf("\n];", start);
+  if (start < 0 || end < 0) throw new Error(`section not found: ${name}`);
+  return src.slice(start, end);
+}
+// 顶层对象块：按 "  {" 起始、"  }," 或 "  }\n]" 结束切分（数据表均为 2 空格缩进的扁平对象数组）
+function entriesOf(sec) {
+  const out = [];
+  const re = /^  \{$/gm;
+  let m;
+  const starts = [];
+  while ((m = re.exec(sec)) !== null) starts.push(m.index);
+  for (let i = 0; i < starts.length; i++) {
+    const end = i + 1 < starts.length ? starts[i + 1] : sec.length;
+    out.push(sec.slice(starts[i], end));
+  }
+  return out;
+}
+function field(entry, name) {
+  const m = entry.match(new RegExp(`${name}:\\s*("[^"]*"|[\\d.]+|true|false)`));
+  if (!m) return undefined;
+  const v = m[1];
+  if (v.startsWith('"')) return v.slice(1, -1);
+  if (v === "true" || v === "false") return v === "true";
+  return Number(v);
+}
+function allFields(entry, name) {
+  return [...entry.matchAll(new RegExp(`${name}:\\s*("[^"]*"|-?[\\d.]+)`, "g"))].map((m) =>
+    m[1].startsWith('"') ? m[1].slice(1, -1) : Number(m[1])
+  );
+}
+
+// ---------- 境界表（数值锚点） ----------
+const realmSec = src.slice(src.indexOf("export const REALM_STAGES"), src.indexOf("export const ITEMS_CATALOG"));
+const realmEntries = entriesOf(realmSec);
+const req = realmEntries.map((e) => field(e, "requiredCultivation"));
+const atk = realmEntries.map((e) => field(e, "attackBonus"));
+const def = realmEntries.map((e) => field(e, "defenseBonus"));
+const hp = realmEntries.map((e) => field(e, "maxHpBonus"));
+const tierOf = realmEntries.map((e) => field(e, "tier"));
+check(req.length === 52, "境界表 52 阶", `实得 ${req.length}`);
+const qiPerSecB = (tier) => (3.2 + tier * 2.8) * 5.3; // 模拟报告 §1.2：B 画像 qiMult ≈ 5.3
+const tierMidIdx = (tier) => {
+  const idxs = tierOf.map((t, i) => (t === tier ? i : -1)).filter((i) => i >= 0);
+  return idxs[Math.floor(idxs.length / 2)];
+};
+
+// ---------- 物品名（奖励按名匹配的合法性） ----------
+const itemSec = src.slice(src.indexOf("export const ITEMS_CATALOG"), src.indexOf("export const SPIRIT_TREASURES_CATALOG"));
+const itemIds = new Set(allFields(itemSec, "id"));
+const itemNames = new Set([...itemSec.matchAll(/name:\s*"([^"]+)"/g)].map((m) => m[1]));
+
+// ---------- 1. 怪物 ----------
+console.log("\n[怪物]");
+const monSec = section("MONSTERS_CATALOG");
+const mons = entriesOf(monSec);
+check(mons.length === 32, "怪物总数 32 只", `实得 ${mons.length}`);
+
+// 第 1 步改后数值（simulation-report.md §7.3）：7 只旧怪一字不改
+const OLD_MONSTERS = {
+  mon_wolf: [95, 14, 4, 60, 25],
+  mon_serpent: [210, 26, 11, 120, 50],
+  mon_sword_puppet: [580, 62, 28, 260, 120],
+  mon_ghost_general: [1650, 165, 75, 480, 260],
+  mon_thunder_flood_dragon: [4600, 420, 190, 700, 600],
+  mon_flame_demon_king: [22000, 2000, 820, 1100, 900],
+  mon_void_sovereign: [140000, 12000, 6000, 2200, 1500],
+};
+const REGIONS = ["青岚山脉", "太古剑冢", "云梦泽畔", "幽冥古墟", "天机仙坊"];
+const monIds = new Set();
+const perTierTop = {};
+for (const m of mons) {
+  const id = field(m, "id");
+  const tier = field(m, "recommendedTier");
+  const cult = field(m, "cultivationReward");
+  const stone = field(m, "stoneReward");
+  const mhp = field(m, "hp");
+  const matk = field(m, "attack");
+  const mdef = field(m, "defense");
+  check(!monIds.has(id), `怪物 id 无重复: ${id}`);
+  monIds.add(id);
+  check(
+    typeof cult === "number" && typeof stone === "number" && mhp > 0 && matk > 0 && mdef >= 0,
+    `怪物数值完整且为正: ${id}`,
+    `修为${cult} 灵石${stone} 血${mhp} 攻${matk} 防${mdef}`
+  );
+  check(REGIONS.includes(field(m, "region")), `怪物区域合法: ${id}`, field(m, "region"));
+  check(tier >= 1 && tier <= 10, `怪物 tier 1-10: ${id}`, `tier ${tier}`);
+  check(
+    Array.isArray(allFields(m, "itemId")) && allFields(m, "itemId").length > 0,
+    `怪物有掉落: ${id}`
+  );
+  for (const drop of allFields(m, "itemId")) {
+    check(itemIds.has(drop), `怪物掉落物品存在: ${id} -> ${drop}`);
+  }
+  const pet = field(m, "petDropId");
+  if (pet) check(["pet_ink_fox", "pet_jade_tortoise", "pet_thunder_hawk", "pet_qilin"].includes(pet), `怪物灵宠掉落存在: ${id} -> ${pet}`);
+  if (OLD_MONSTERS[id]) {
+    const want = OLD_MONSTERS[id];
+    const got = [mhp, matk, mdef, cult, stone];
+    check(
+      JSON.stringify(got) === JSON.stringify(want),
+      `旧怪数值未动（模拟表）: ${id}`,
+      `期望 ${want} 实得 ${got}`
+    );
+  }
+  // 模拟表对齐：单场修为 ≤ 扫荡上限 4000；同 tier 最优怪挂机倍率 ≤ 5× 打坐 B
+  check(cult <= 4000, `怪物单场修为 ≤ 扫荡上限 4000: ${id}`, `${cult}`);
+  perTierTop[tier] = Math.max(perTierTop[tier] ?? 0, cult);
+  // 击杀校验：tier 中段玩家裸攻（stage attackBonus × 1.2）12 回合内可杀
+  const mid = tierMidIdx(tier);
+  const effAtk = atk[mid] * 1.2;
+  const dmgPerRound = Math.max(4, effAtk - mdef);
+  const rounds = Math.ceil(mhp / dmgPerRound);
+  check(rounds <= 12, `12 回合内可击杀（裸攻估算）: ${id}`, `${rounds} 回合（tier 中段裸攻 ${Math.round(effAtk)}）`);
+  // 生存校验：怪物 12 回合总伤 < 玩家 tier 中段血量（第 7 步防御公式：max(怪攻×10%, 怪攻-防×0.72)）
+  const monDmg = Math.max(2, Math.max(matk * 0.1, matk - def[mid] * 0.72));
+  check(monDmg * 12 < hp[mid], `怪物 12 回合打不死人: ${id}`, `每回合 ${Math.round(monDmg)} vs 血量 ${hp[mid]}`);
+}
+for (const [tier, top] of Object.entries(perTierTop)) {
+  const mult = top / 4 / qiPerSecB(Number(tier));
+  check(mult <= 5.0, `tier ${tier} 最优怪挂机倍率 ≤ 5× 打坐 B`, `${mult.toFixed(2)}×（${top}/场）`);
+}
+const tierCounts = {};
+for (const m of mons) tierCounts[field(m, "recommendedTier")] = (tierCounts[field(m, "recommendedTier")] ?? 0) + 1;
+console.log(`  INFO  各 tier 怪物数: ${JSON.stringify(tierCounts)}（第 8 步：每段 3–4 只）`);
+for (let t = 1; t <= 10; t++) {
+  check(tierCounts[t] >= 3 && tierCounts[t] <= 4, `tier ${t} 怪物 3–4 只`, `实得 ${tierCounts[t] ?? 0}`);
+}
+// 第 8 步：12 只新怪奖励贴着同 tier 旧最优怪（不超顶、偏差 ≤20%），加怪只给选择多样性、不加收入。
+const OLD_TIER_TOP = { 5: 1300, 6: 1780, 7: 1980, 8: 2200, 9: 2380, 10: 2620 };
+const NEW_MONSTERS = [
+  "mon_white_tiger_heir", "mon_vermilion_bird_heir",
+  "mon_black_tortoise_heir", "mon_starfall_behemoth",
+  "mon_nine_tail_fox", "mon_nether_bone_dragon",
+  "mon_frost_abyss_dragon", "mon_twin_flood_dragon",
+  "mon_tribulation_thunder_beast", "mon_three_head_flood_dragon",
+  "mon_true_dragon_cub", "mon_auspicious_qilin",
+];
+check(NEW_MONSTERS.length === 12, "第 8 步新怪 12 只", `实得 ${NEW_MONSTERS.length}`);
+for (const id of NEW_MONSTERS) {
+  const m = mons.find((x) => field(x, "id") === id);
+  check(!!m, `新怪在表内: ${id}`);
+  if (!m) continue;
+  const tier = field(m, "recommendedTier");
+  const cult = field(m, "cultivationReward");
+  const top = OLD_TIER_TOP[tier];
+  check(
+    cult <= top && cult >= top * 0.8,
+    `新怪奖励贴着同 tier 旧最优（偏差 ≤20%、不超顶）: ${id}`,
+    `tier ${tier} 修为 ${cult} vs 旧最优 ${top}（偏差 ${(((cult - top) / top) * 100).toFixed(1)}%）`
+  );
+  check(perTierTop[tier] === top, `tier ${tier} 最优怪仍是旧怪（新怪未抬高收入天花板）`, `最优 ${perTierTop[tier]}`);
+}
+
+// ---------- 2. 奇遇 ----------
+console.log("\n[奇遇]");
+const encSec = section("LOCAL_ENCOUNTERS");
+const encs = entriesOf(encSec);
+check(encs.length === 30, "奇遇总数 30 条", `实得 ${encs.length}`);
+const encTitles = new Set();
+let onceCount = 0;
+const poolByBand = { 炼气: 0, 筑基: 0, 金丹: 0, 元婴: 0, 化神: 0 };
+for (const e of encs) {
+  const title = field(e, "title");
+  const region = field(e, "region");
+  const minRealm = field(e, "minRealmIndex") ?? 0;
+  check(!encTitles.has(title), `奇遇标题无重复: ${title}`);
+  encTitles.add(title);
+  check(REGIONS.includes(region), `奇遇区域合法: ${title}`, region);
+  check(minRealm >= 0 && minRealm <= 51, `奇遇 minRealmIndex 合法: ${title}`, `${minRealm}`);
+  if (field(e, "once") === true) onceCount++;
+  const band = minRealm < 10 ? "炼气" : minRealm < 20 ? "筑基" : minRealm < 24 ? "金丹" : minRealm < 28 ? "元婴" : "化神";
+  poolByBand[band]++;
+  // 每个奇遇 3 个选项，字段完整
+  const labels = allFields(e, "label");
+  check(labels.length === 3, `奇遇 3 个选项: ${title}`, `实得 ${labels.length}`);
+  for (const fname of ["cultivationDelta", "spiritStonesDelta", "hpDelta", "insightDelta", "karmaDelta", "rewardType"]) {
+    check(allFields(e, fname).length === 3, `奇遇选项字段完整 ${fname}: ${title}`);
+  }
+  // 奖励名必须能在物品表按名匹配（否则结算会落到默认物品）；
+  // "道友契机"是 affinity 选项的既定标记（原有 6 条亦如此），结算时忽略 rewardName，不查物品表。
+  for (const rn of allFields(e, "rewardName")) {
+    check(itemNames.has(rn) || rn === "道友契机", `奇遇奖励物品存在: ${title} -> ${rn}`);
+  }
+  // 奖励量级（第 7 步）：cultivationDelta 不再是固定修为，而是换算成“自身打坐秒数”的输入
+  // （结算：秒数在 40–3200 输入区间内插值到 15–45 秒打坐等值，90 秒一触发约合 0.17–0.5 倍打坐速率）；
+  // 此处只校验输入落在既有数据范围 40–3200 内。
+  const deltas = allFields(e, "cultivationDelta");
+  check(
+    deltas.every((v) => Math.abs(v) >= 40 && Math.abs(v) <= 3200),
+    `奇遇修为输入在 40–3200（15–45 秒打坐等值）: ${title}`,
+    `范围 ${Math.min(...deltas)}–${Math.max(...deltas)}`
+  );
+}
+check(onceCount === 6, "一次性奇遇 6 条", `实得 ${onceCount}`);
+console.log(`  INFO  奇遇境界分池: ${JSON.stringify(poolByBand)}`);
+
+// ---------- 3. 主线 ----------
+console.log("\n[主线]");
+const mainSec = section("MAIN_STORY_NODES");
+const nodes = entriesOf(mainSec);
+check(nodes.length === 18, "主线节点 18 个", `实得 ${nodes.length}`);
+const nodeIds = new Set();
+let totalCult = 0;
+let totalStones = 0;
+let prevMinRealm = -1;
+nodes.forEach((n, i) => {
+  const id = field(n, "id");
+  const order = field(n, "order");
+  const minRealm = field(n, "minRealmIndex");
+  check(!nodeIds.has(id), `主线 id 无重复: ${id}`);
+  nodeIds.add(id);
+  check(order === i + 1, `主线 order 连续: ${id}`, `order ${order} 应为 ${i + 1}`);
+  check(minRealm >= prevMinRealm, `主线境界门槛单调不减: ${id}`, `${prevMinRealm} -> ${minRealm}`);
+  prevMinRealm = minRealm;
+  check(minRealm >= 0 && minRealm <= 51, `主线 minRealmIndex 合法: ${id}`, `${minRealm}`);
+  // 第 7 步：主线修为 = 目标阶 required × rewardCultivationPct（节点 1–2 为 5%，其余 18%）；
+  // 单节点恢复到 15%–25% 区间（第 6 步的临时放宽作废）。
+  // 第 8 步：真仙段 5 节点同为 18%，全线合计必然突破旧的 <2% 上限（新合计约 1.36 亿 ≈ 8.1%）：
+  // 这是单节点 18% 规则在真仙单阶（1.39 亿）上的数学必然，不是放水；合计检查改为 <10%，单节点仍守 15%–25%。
+  const pct = field(n, "rewardCultivationPct");
+  const rs = field(n, "rewardStones");
+  const rc = Math.round(req[minRealm] * pct);
+  totalCult += rc;
+  totalStones += rs;
+  check(pct <= 0.25, `主线奖励不超目标阶段需求 25%: ${id}`, `${(pct * 100).toFixed(0)}%`);
+  if (order >= 3) {
+    check(pct >= 0.15, `主线奖励不低于目标阶段需求 15%: ${id}`, `${(pct * 100).toFixed(0)}%`);
+  }
+  const rn = field(n, "rewardName");
+  if (rn) check(itemNames.has(rn), `主线奖励物品存在: ${id} -> ${rn}`);
+  check(typeof field(n, "objective") === "string" && field(n, "objective").length > 0, `主线有目标: ${id}`);
+});
+check(field(nodes[1], "requiresSect") === true, "主线节点 2（拜入山门）需宗门");
+check(nodes.filter((n) => field(n, "requiresSect") === true).length === 1, "仅拜师节点要求宗门");
+const totalReq = req.reduce((a, b) => a + b, 0); // 通关总需求（第 6 步新曲线：1,682,179,739）
+check(totalCult < totalReq * 0.1, "主线修为总和 < 通关总需求 10%（第 8 步：真仙段 18% 规则的数学必然，旧 <2% 已作废）", `合计 ${totalCult}（占比 ${(totalCult / totalReq * 100).toFixed(2)}%）`);
+check(totalCult > totalReq * 0.05, "主线修为总和 > 通关总需求 5%", `合计 ${totalCult}（占比 ${(totalCult / totalReq * 100).toFixed(2)}%）`);
+console.log(`  INFO  主线奖励合计: 修为 ${totalCult} / 灵石 ${totalStones}`);
+// 第 8 步：最终节点 main_018 携带三结局分支（飞升 / 留守 / 轮回），其余节点无分支。
+const finalNode = nodes[nodes.length - 1];
+check(field(finalNode, "id") === "main_018", "最终节点为 main_018（飞升抉择）", field(finalNode, "id"));
+// 在主线表内定位最终节点（全仓 indexOf 会先命中表头注释里的 main_018）。
+const finalText = mainSec.slice(mainSec.indexOf('id: "main_018"'));
+const choiceIds = [...finalText.matchAll(/id:\s*"(ending_[a-z]+)"/g)].map((m) => m[1]);
+check(
+  JSON.stringify(choiceIds) === JSON.stringify(["ending_ascend", "ending_remain", "ending_reincarnate"]),
+  "最终节点三结局分支（飞升 / 留守 / 轮回）",
+  choiceIds.join(", ")
+);
+const endingTitles = [...finalText.matchAll(/endingTitle:\s*"([^"]+)"/g)].map((m) => m[1]);
+check(
+  JSON.stringify(endingTitles) === JSON.stringify(["飞升上仙", "人间守道者", "轮回问道者"]),
+  "三结局各有不同称号",
+  endingTitles.join(" / ")
+);
+for (const [cid, stones, insight] of [["ending_ascend", 50000, 100], ["ending_remain", 30000, 80], ["ending_reincarnate", 20000, 120]]) {
+  const seg = finalText.slice(finalText.indexOf(cid));
+  const rs = Number(seg.match(/rewardStones:\s*(\d+)/)?.[1]);
+  const ri = Number(seg.match(/rewardInsight:\s*(\d+)/)?.[1]);
+  check(rs === stones && ri === insight, `结局奖励有区别: ${cid}`, `灵石 ${rs} / 悟性 ${ri}`);
+}
+const branchCount = (mainSec.match(/choices:\s*\[/g) ?? []).length;
+check(branchCount === 1, "仅最终节点携带 choices 分支（主线表内）", `实得 ${branchCount} 处`);
+
+// ---------- 4. 丹药比例 / 秘境秒数（第 7 步） ----------
+console.log("\n[丹药 / 秘境缩放]");
+const pillPcts = [...src.matchAll(/cultivationPct:\s*([\d.]+)/g)].map((m) => Number(m[1]));
+check(pillPcts.length === 17, "丹药 cultivationPct 共 17 味", `实得 ${pillPcts.length}`);
+for (const p of pillPcts) {
+  check(p >= 0.03 && p <= 0.35, `丹药比例在 3%–35%: ${p}`, `聚气丹 5% / 九转丹 35%`);
+}
+const secretSecs = [...src.matchAll(/rewardCultivationSeconds:\s*(\d+)/g)].map((m) => Number(m[1]));
+check(secretSecs.length === 5, "秘境 rewardCultivationSeconds 共 5 处", `实得 ${secretSecs.length}`);
+for (const v of secretSecs) {
+  check(v >= 60 && v <= 600, `秘境打坐等值秒数在 60–600 秒: ${v}`);
+}
+check(
+  JSON.stringify(secretSecs) === JSON.stringify([120, 150, 180, 240, 300]),
+  "秘境秒数按 tier 递增 120/150/180/240/300",
+  secretSecs.join("/")
+);
+
+// ---------- 汇总 ----------
+console.log(`\n共 ${checks} 项检查，${failures} 项失败。`);
+if (failures > 0) {
+  console.log("RESULT: FAIL");
+  process.exit(1);
+}
+console.log("RESULT: PASS");
