@@ -194,7 +194,9 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
     realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, item.cultivationPct ?? 0) *
       mult
   );
-  const hpAdd = Math.round((item.hpRestore ?? 0) * mult);
+  const hpAdd = Math.round(
+    ((item.hpRestorePct ?? 0) * ctx.derived.effectiveMaxHp + (item.hpRestore ?? 0)) * mult
+  );
   const insightAdd = item.insightBoost ?? 0;
   const lifespanAdd = item.lifespanBoost ?? (itemId === "herb_lingzhi" ? 25 : 0);
 

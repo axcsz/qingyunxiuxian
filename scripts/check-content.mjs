@@ -288,7 +288,8 @@ check(branchCount === 1, "仅最终节点携带 choices 分支（主线表内）
 // ---------- 4. 丹药比例 / 秘境秒数（第 7 步） ----------
 console.log("\n[丹药 / 秘境缩放]");
 const pillPcts = [...src.matchAll(/cultivationPct:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-check(pillPcts.length === 17, "丹药 cultivationPct 共 17 味", `实得 ${pillPcts.length}`);
+// 表格导入后：27 味表格丹药中 19 味带 cultivationPct（8 修炼 + 11 突破）+ 4 味保留旧丹 = 23 味。
+check(pillPcts.length === 23, "丹药 cultivationPct 共 23 味", `实得 ${pillPcts.length}`);
 for (const p of pillPcts) {
   check(p >= 0.03 && p <= 0.35, `丹药比例在 3%–35%: ${p}`, `聚气丹 5% / 九转丹 35%`);
 }

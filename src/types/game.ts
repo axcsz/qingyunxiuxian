@@ -42,7 +42,7 @@ export interface CultivationPathDef {
   lifespanBonus: number;
 }
 
-export type SpiritRootRarity = "凡品" | "灵品" | "宝品" | "地品" | "天品";
+export type SpiritRootRarity = "凡品" | "灵品" | "宝品" | "地品" | "天品" | "仙品";
 
 export interface SpiritRoot {
   id: string;
@@ -84,6 +84,8 @@ export interface GameItem {
   /** 第 7 步：丹药修为 = 当前阶 required × cultivationPct（旧固定 cultivationGain 不再用于结算，仅作参考）。 */
   cultivationPct?: number;
   hpRestore?: number;
+  /** 表格导入：按最大气血百分比回复（如回春丹 30%），与固定 hpRestore 相加后结算。 */
+  hpRestorePct?: number;
   tribulationBoost?: number;
   tribulationTier?: number;
   affinityBoost?: number;
