@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ITEMS_CATALOG, THUNDER_NAMES } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
+import { pillGradeLabel } from "../utils/pillGrade";
 import { inkAudio } from "../utils/sound";
 import { ShieldAlert, Sparkles, X, Zap } from "lucide-react";
 
@@ -40,6 +41,12 @@ export const TribulationModal: React.FC<TribulationModalProps> = ({
     0
   );
   const bestPill = derived.bestTribulationPill;
+  // 备服丹按“品阶·品质”显示；极品丹追加丹纹（如“9品·极品·九纹”）。
+  const bestPillItem = bestPill ? ITEMS_CATALOG[bestPill.itemId] : undefined;
+  const bestPillLabel =
+    bestPill && bestPillItem
+      ? pillGradeLabel(bestPillItem, bestPill.quality)
+      : bestPill?.quality ?? "";
 
   const getTribulationTierTitle = () => {
     if (!requiresTribulation) {
@@ -210,10 +217,10 @@ export const TribulationModal: React.FC<TribulationModalProps> = ({
                     >
                       <span>
                         {state.tribulationPillArmed
-                          ? `已含服护道丹：${bestPill.name}（${bestPill.quality} · ${
+                          ? `已含服护道丹：${bestPill.name}（${bestPillLabel} · ${
                               bestPill.isMatchedTier ? "本境契合" : "跨阶衰减"
                             } +${bestPill.boost}%）`
-                          : `备服护道丹：${bestPill.name}（${bestPill.quality} · 共余 ${wardPillsCount} 枚辅助丹药）`}
+                          : `备服护道丹：${bestPill.name}（${bestPillLabel} · 共余 ${wardPillsCount} 枚辅助丹药）`}
                       </span>
                       <span className="shrink-0">
                         {state.tribulationPillArmed ? "已开启" : "点击启用"}

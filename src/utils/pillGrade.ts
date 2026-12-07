@@ -2,7 +2,9 @@
 // 品阶 1–9 品对应境界档（显式 grade 字段优先；无 grade 时由 rarity 映射：凡品=1 … 仙品=6）。
 // 品质分下/中/上/极品，效果/价格/丹毒倍率见 PILL_QUALITY_MULTIPLIERS。
 // 未炼制的丹药（配方卡）只显示品阶（如“3品”）；已炼成的丹（行囊）显示“X品·品质”。
-// 品质在炼成时掷出（见 pillQuality.ts rollPillQuality）；丹纹展示已于 2026-12-07 删除。
+// 品质在炼成时掷出（见 pillQuality.ts rollPillQuality）。
+// 丹纹（2026-12-08 恢复，仅成品极品丹）：纹数 = 品数（1品一纹 … 9品九纹），
+// 由品阶直接推导，不存档；成品极品丹显示“9品·极品·九纹”，下/中/上品不显示，配方卡不显示。
 import type { PillQuality, SpiritRootRarity } from "../types/game";
 
 export type { PillQuality };
@@ -30,12 +32,34 @@ export function pillGradeOnlyLabel(item: { grade?: number; rarity: SpiritRootRar
   return `${pillGradeOf(item)}品`;
 }
 
-/** 品阶 + 品质（如“3品·极品”）：已炼成的丹用（行囊、渡劫备服）。 */
+/** 品阶 + 品质（如“3品·极品”）：已炼成的丹用（行囊、渡劫备服）。
+ * 极品丹追加丹纹：纹数 = 品数，如“9品·极品·九纹”；下/中/上品不显示丹纹。 */
 export function pillGradeLabel(
   item: { grade?: number; rarity: SpiritRootRarity },
   quality: PillQuality = "中品"
 ): string {
-  return `${pillGradeOf(item)}品·${quality}`;
+  const grade = pillGradeOf(item);
+  return quality === "极品"
+    ? `${grade}品·${quality}·${pillDanwenLabel(grade)}`
+    : `${grade}品·${quality}`;
+}
+
+const DANWEN_LABELS = [
+  "一纹",
+  "二纹",
+  "三纹",
+  "四纹",
+  "五纹",
+  "六纹",
+  "七纹",
+  "八纹",
+  "九纹",
+] as const;
+
+/** 丹纹：品数 1–9 →“一纹”……“九纹”；越界返回空串，不静默错标。 */
+export function pillDanwenLabel(grade: number): string {
+  if (!Number.isInteger(grade) || grade < 1 || grade > 9) return "";
+  return DANWEN_LABELS[grade - 1];
 }
 
 /** 物品行通用：丹药显示“X品·品质”，灵草/矿石等其余物品仍显示原品级。 */
