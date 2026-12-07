@@ -13,6 +13,7 @@ import {
   PlayerState,
 } from "../../types/game";
 import type { DerivedStats } from "../../utils/gameCalculations";
+import { pickRandomEncounterChoice } from "../../utils/encounterRandom";
 import { Compass, Lock, Sparkles } from "lucide-react";
 
 interface ArenaExploreProps {
@@ -28,6 +29,15 @@ interface ArenaExploreProps {
   onOpenRealmAtlas: () => void;
 }
 
+/** 奇遇直接结算后的展示结果（点奇遇 → 随机事件 → 随机分支当场结算，不再出选项）。 */
+interface EncounterResult {
+  title: string;
+  region: string;
+  narrative: string;
+  choiceLabel: string;
+  outcomeText: string;
+}
+
 export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   state,
   derived,
@@ -40,7 +50,8 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   onNotice,
   onOpenRealmAtlas,
 }) => {
-  const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
+  // 最近一次直接结算的奇遇结果（展示用；再点一次即被新结果替换）。
+  const [encounterResult, setEncounterResult] = useState<EncounterResult | null>(null);
 
   // 第 5 步：奇遇 90 秒冷却（复用占卜 lastDivinationAt 的同款时间戳机制，
   // 结算时由 handleResolveEncounter 写入 state.lastEncounterAt）。
@@ -57,6 +68,8 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   // 第 5 步：奇遇按境界分池（minRealmIndex/maxRealmIndex）+ 排除已触发的一次性奇遇，
   // 再按原有 65% 概率优先当前地界；合格池为空时回退到全表（与原有回退逻辑一致）。
   // 地界与任务同调：奇遇只出自已开放的地界（地界按境界开放，奇遇按境界归属地界）。
+  // 奇遇直接随机事件：点一下 → 随机抽一个事件 → 再从该事件的 A/B/C 分支里均匀随机抽一个
+  // 当场结算，直接展示事件文案与结果，不再出现选项按钮（用户 2026-12-07 23:05 定向）。
   const handleTriggerLocalEncounter = () => {
     onNotice(null);
     const seenOnce = new Set(state.seenEncounters ?? []);
@@ -73,18 +86,22 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
     const finalPool =
       regionPool.length > 0 && Math.random() < 0.65 ? regionPool : pool;
     const picked = finalPool[Math.floor(Math.random() * finalPool.length)];
-    setActiveEncounter({
+    if (!picked || picked.choices.length === 0) return;
+    const encounter: ActiveEncounter = {
       ...picked,
       region: state.currentRegion,
       id: `local-${Date.now()}`,
+    };
+    // 分支均匀随机（权重只用于抽事件本身）。
+    const choice = pickRandomEncounterChoice(encounter.choices);
+    const summary = onResolveEncounter(encounter, choice);
+    setEncounterResult({
+      title: encounter.title,
+      region: encounter.region,
+      narrative: encounter.narrative,
+      choiceLabel: choice.label,
+      outcomeText: summary,
     });
-  };
-
-  const handlePickChoice = (choice: EncounterChoice) => {
-    if (!activeEncounter) return;
-    const summary = onResolveEncounter(activeEncounter, choice);
-    onNotice(summary);
-    setActiveEncounter(null);
   };
 
   // 第 5 步：仙途主线（MAIN_STORY_NODES，按 order 顺序串联）。
@@ -156,7 +173,7 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
             <button
               type="button"
               onClick={handleTriggerLocalEncounter}
-              disabled={Boolean(activeEncounter) || encounterWaitMs > 0}
+              disabled={encounterWaitMs > 0}
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-medium bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 rounded-md hover:opacity-90 disabled:opacity-45 whitespace-nowrap"
             >
               <Compass className="w-3.5 h-3.5" />
@@ -220,35 +237,26 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
         </div>
       </div>
 
-      {activeEncounter && (
+      {encounterResult && (
         <div className="p-5 sm:p-6 bg-[#FAF7F0] dark:bg-[#191B1E] border border-[#A32C24]/45 dark:border-[#C84B3C]/45 rounded-lg space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-              <span>{activeEncounter.region} · 山海奇遇</span>
-              <span>请择一念而行</span>
+              <span>{encounterResult.region} · 山海奇遇</span>
+              <span>天命已定</span>
             </div>
             <h3 className="font-calligraphy text-2xl text-[#A32C24] dark:text-[#E06C5E]">
-              {activeEncounter.title}
+              {encounterResult.title}
             </h3>
             <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200 max-w-prose">
-              {activeEncounter.narrative}
+              {encounterResult.narrative}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-stone-900/10 dark:border-stone-100/10">
-            {activeEncounter.choices.map((choice, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handlePickChoice(choice)}
-                className="w-full text-left px-4 py-3 min-h-[46px] bg-[#EFEAE0]/75 dark:bg-[#111214]/75 hover:bg-[#EFEAE0] dark:hover:bg-[#111214] border border-stone-900/12 dark:border-stone-100/12 hover:border-[#A32C24]/50 dark:hover:border-[#C84B3C]/50 rounded-md transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
-              >
-                <span className="text-sm font-semibold">{choice.label}</span>
-                <span className="text-xs text-stone-500 dark:text-stone-400 shrink-0">
-                  {choice.riskHint}
-                </span>
-              </button>
-            ))}
+          <div className="pt-2 border-t border-stone-900/10 dark:border-stone-100/10">
+            <p className="text-sm leading-relaxed text-stone-800 dark:text-stone-200 max-w-prose">
+              <span className="font-semibold">「{encounterResult.choiceLabel}」</span>
+              {encounterResult.outcomeText}
+            </p>
           </div>
         </div>
       )}

@@ -141,7 +141,7 @@ export const handleResolveEncounter = (ctx: HandlerCtx,
         : prev.seenEncounters,
     };
 
-    const logLine = `【${encounter.title}】择「${choice.label}」：${choice.outcomeText}${itemNote}`;
+    const logLine = `【${encounter.title}】天命「${choice.label}」：${choice.outcomeText}${itemNote}`;
     return withChronicle(updated, "奇遇", logLine, 1);
   });
 
