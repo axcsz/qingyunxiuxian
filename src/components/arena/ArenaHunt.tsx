@@ -23,8 +23,14 @@ export const ArenaHunt: React.FC<ArenaHuntProps> = ({
   onToggleAutoHunt,
 }) => {
   // 地界与难度同调：只列出已开放地界的妖兽（妖兽按推荐境界归属地界）。
+  // 列表按境界档从低到高、同档按修为奖励从低到高排（原先是数据表录入顺序，档内乱序）。
   const visibleMonsters = MONSTERS_CATALOG.filter((m) =>
     regionUnlocked(m.region, derived.currentRealm.tier)
+  ).sort(
+    (a, b) =>
+      a.recommendedTier - b.recommendedTier ||
+      a.cultivationReward - b.cultivationReward ||
+      a.hp - b.hp
   );
   const selectedMonster =
     visibleMonsters.find((m) => m.id === state.selectedMonsterId) ?? visibleMonsters[0];
