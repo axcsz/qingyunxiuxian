@@ -315,8 +315,8 @@ describe("遗址勘探与渡劫丹", () => {
 describe("需求曲线重做（第 6 步，见 simulation-report.md §10）", () => {
   // 分段合计（与 scripts/simulate-balance.mjs 的 NEW_REQUIRED 逐阶一致，见报告 §10.2）
   const SEGMENT_TOTALS = [
-    155772, 1235001, 5608418, 24406979, 92223760, 159626163, 222505590, 283686879,
-    387535490, 505195687,
+    358277, 2840503, 12899361, 56136052, 212114648, 367140175, 511762857, 652479821,
+    891331626, 1161950081,
   ];
   const SEGMENT_BOUNDS: Array<[number, number]> = [
     [0, 9], [10, 19], [20, 23], [24, 27], [28, 31], [32, 35], [36, 39], [40, 43],
@@ -333,7 +333,7 @@ describe("需求曲线重做（第 6 步，见 simulation-report.md §10）", ()
     }
   });
 
-  it("每大境界合计与模拟表一致（总需求 1,682,179,739）", () => {
+  it("每大境界合计与模拟表一致（总需求 3,869,013,401）", () => {
     let total = 0;
     SEGMENT_BOUNDS.forEach(([lo, hi], k) => {
       const sum = REALM_STAGES.slice(lo, hi + 1).reduce(
@@ -343,23 +343,23 @@ describe("需求曲线重做（第 6 步，见 simulation-report.md §10）", ()
       assert.equal(sum, SEGMENT_TOTALS[k]);
       total += sum;
     });
-    assert.equal(total, 1682179739);
+    assert.equal(total, 3869013401);
   });
 
-  it("51 阶需求 138,849,580，修为钳制上限为其 1.25 倍 173,561,975", () => {
-    assert.equal(REALM_STAGES[51].requiredCultivation, 138849580);
-    assert.equal(capCultivationToRealm(173561975, 138849580), 173561975);
-    assert.equal(capCultivationToRealm(173561976, 138849580), 173561975);
+  it("51 阶需求 319,354,034，修为钳制上限为其 1.25 倍 399,192,542.5", () => {
+    assert.equal(REALM_STAGES[51].requiredCultivation, 319354034);
+    assert.equal(capCultivationToRealm(399192542, 319354034), 399192542);
+    assert.equal(capCultivationToRealm(399192543, 319354034), 399192542.5);
   });
 
   it("migrateState：超新上限的旧档修为被钳制到 required×1.25，合法旧档不动", () => {
     const s = freshState();
     s.realmIndex = 51;
-    s.cultivation = 200_000_000; // 超过新上限 173,561,975
-    assert.equal(migrateState(s).cultivation, 173561975);
+    s.cultivation = 500_000_000; // 超过新上限 399,192,542.5
+    assert.equal(migrateState(s).cultivation, 399192542.5);
     const ok = freshState();
     ok.realmIndex = 0;
-    ok.cultivation = 50; // 0 阶上限 2426×1.25=3032.5
+    ok.cultivation = 50; // 0 阶上限 5580×1.25=6975
     assert.equal(migrateState(ok).cultivation, 50);
   });
 
@@ -446,8 +446,8 @@ describe("第 7 步：印钞点封顶与固定奖励缩放（见 simulation-repo
   it("丹药缩放：聚气丹炼气一段 5%、九转丹真仙单阶 35%", () => {
     assert.equal(ITEMS_CATALOG.pill_gather_qi.cultivationPct, 0.05);
     assert.equal(ITEMS_CATALOG.pill_nine_turn_immortal.cultivationPct, 0.35);
-    assert.equal(realmScaledCultivation(2426, 0.05), 121); // 旧 140（175%）已修掉
-    assert.equal(realmScaledCultivation(138849580, 0.35), 48597353);
+    assert.equal(realmScaledCultivation(5580, 0.05), 279);
+    assert.equal(realmScaledCultivation(319354034, 0.35), 111773912);
     assert.equal(meditationSecondsCultivation(91, 120), 10920);
   });
 
@@ -505,8 +505,8 @@ describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md 
     );
     // 新节点奖励数额（目标阶 required × 18%）
     const expected: Record<string, number> = {
-      main_014: 20917462, main_015: 21963335, main_016: 23061502,
-      main_017: 24992924, main_018: 24992924,
+      main_014: 48110163, main_015: 50515671, main_016: 53041455,
+      main_017: 57483726, main_018: 57483726,
     };
     for (const n of trueImmortal) {
       const got = realmScaledCultivation(REALM_STAGES[n.minRealmIndex].requiredCultivation, n.rewardCultivationPct);
@@ -556,7 +556,7 @@ describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md 
     assert.equal(after.mainStoryCompleted, true);
     assert.equal(after.spiritStones, stonesBefore + 30000);
     assert.equal(after.insight, insightBefore + 80);
-    assert.equal(after.cultivation, cultBefore + 24992924);
+    assert.equal(after.cultivation, cultBefore + 57483726);
     assert.equal(after.inventory.pill_tribulation_ward, 1);
     // 再选飞升：结局已定，状态一字不动
     const { ctx: ctx2, get: get2 } = makeCtx(after);

@@ -77,15 +77,15 @@ const monSec = section("MONSTERS_CATALOG");
 const mons = entriesOf(monSec);
 check(mons.length === 84, "怪物总数 84 只", `实得 ${mons.length}`);
 
-// 第 1 步改后数值（simulation-report.md §7.3）：7 只旧怪一字不改
+// 第 1 步改后数值（simulation-report.md §7.3）：2000h 难度版，7 只旧怪血×1.2/攻×1.15（修为/灵石/防御不动）
 const OLD_MONSTERS = {
-  mon_wolf: [95, 14, 4, 60, 25],
-  mon_serpent: [210, 26, 11, 120, 50],
-  mon_sword_puppet: [580, 62, 28, 260, 120],
-  mon_ghost_general: [1650, 165, 75, 480, 260],
-  mon_thunder_flood_dragon: [4600, 420, 190, 700, 600],
-  mon_flame_demon_king: [22000, 2000, 820, 1100, 900],
-  mon_void_sovereign: [140000, 12000, 6000, 2200, 1500],
+  mon_wolf: [114, 16, 4, 60, 25],
+  mon_serpent: [252, 30, 11, 120, 50],
+  mon_sword_puppet: [696, 71, 28, 260, 120],
+  mon_ghost_general: [1980, 190, 75, 480, 260],
+  mon_thunder_flood_dragon: [5520, 483, 190, 700, 600],
+  mon_flame_demon_king: [26400, 2300, 820, 1100, 900],
+  mon_void_sovereign: [168000, 13800, 6000, 2200, 1500],
 };
 const REGIONS = ["青岚山脉", "太古剑冢", "云梦泽畔", "幽冥古墟", "天机仙坊"];
 const monIds = new Set();
@@ -121,7 +121,7 @@ for (const m of mons) {
     const got = [mhp, matk, mdef, cult, stone];
     check(
       JSON.stringify(got) === JSON.stringify(want),
-      `旧怪数值未动（模拟表）: ${id}`,
+      `旧怪数值（2000h 难度：血×1.2/攻×1.15）: ${id}`,
       `期望 ${want} 实得 ${got}`
     );
   }
