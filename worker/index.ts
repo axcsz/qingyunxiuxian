@@ -429,6 +429,7 @@ function getSaveValidationError(rawState: unknown): string | null {
     ["gachaDrawsLeft", 0, SAVE_NUM_LIMITS.gachaDrawsLeft],
     ["alchemyLevel", 0, SAVE_NUM_LIMITS.alchemyLevel],
     ["alchemyExp", 0, SAVE_NUM_LIMITS.alchemyExp],
+    ["furnaceTierIndex", 0, 4], // 炼丹炉五档（法器→仙器），2026-12-07 新增
     ["sectContribution", 0, SAVE_NUM_LIMITS.sectContribution],
     ["sectRankIndex", 0, 4],
     ["towerFloor", 0, SAVE_NUM_LIMITS.towerFloor],
@@ -461,6 +462,25 @@ function getSaveValidationError(rawState: unknown): string | null {
       if (itemId.length > 64) return "背包存在非法物品键。";
       if (!isIntInRange(count, 0, SAVE_NUM_LIMITS.inventoryPerItem)) {
         return `背包物品 ${itemId} 数量超出上限 ${SAVE_NUM_LIMITS.inventoryPerItem}。`;
+      }
+    }
+  }
+
+  // 丹药品质记账（2026-12-07 新增）：须为对象，品质键仅限 下品/中品/上品/极品，
+  // 单品质数量 ≤ 99,999，种类 ≤ 200
+  if (s.pillQualityCounts !== undefined) {
+    if (!isRecord(s.pillQualityCounts)) return "丹药品质记账须为对象。";
+    const entries = Object.entries(s.pillQualityCounts);
+    if (entries.length > 200) return "丹药品质记账种类过多。";
+    const validQualities = new Set(["下品", "中品", "上品", "极品"]);
+    for (const [itemId, counts] of entries) {
+      if (itemId.length > 64) return "丹药品质记账存在非法物品键。";
+      if (!isRecord(counts)) return `丹药 ${itemId} 的品质记账须为对象。`;
+      for (const [q, n] of Object.entries(counts)) {
+        if (!validQualities.has(q)) return `丹药 ${itemId} 存在非法品质 ${q}。`;
+        if (!isIntInRange(n, 0, SAVE_NUM_LIMITS.inventoryPerItem)) {
+          return `丹药 ${itemId} 的 ${q} 数量超出上限。`;
+        }
       }
     }
   }

@@ -149,6 +149,56 @@ const EXPECTED_TIER_COUNTS = { 1: 17, 2: 16, 3: 10, 4: 9, 5: 6, 6: 6, 7: 5, 8: 5
 for (let t = 1; t <= 10; t++) {
   check(tierCounts[t] === EXPECTED_TIER_COUNTS[t], `tier ${t} 怪物 ${EXPECTED_TIER_COUNTS[t]} 只`, `实得 ${tierCounts[t] ?? 0}`);
 }
+// 妖兽境界标签（2026-12-07）：每档内按（修为，血量，攻击）排出的实力顺位，阶段须单调不降；
+// 标签境界字须与档位对应；每档至少一只圆满，且修为最高的怪必须是圆满。
+// 注：不强制血量/攻击/修为三者同时单调——坦克型与脆皮型怪共存时三者无法同时单调
+// （如 tier1 水箭龟 血 180/修为 28 vs 毒瘴蟾 血 132/修为 30），故以修为为主的综合顺位为准；
+// 顺位相同的怪（数值全等）按阶段降序排，避免同数值怪因录入顺序误报。
+const STAGE_ORDER = ["初阶", "中期", "后期", "圆满"];
+const TIER_REALM_WORD = { 1: "炼气", 2: "筑基", 3: "金丹", 4: "元婴", 5: "化神", 6: "炼虚", 7: "合体", 8: "大乘", 9: "渡劫", 10: "真仙" };
+const stageIdxOf = (label) => STAGE_ORDER.findIndex((s) => label.includes(s));
+const monsByTier = {};
+for (const m of mons) {
+  const t = field(m, "recommendedTier");
+  (monsByTier[t] ??= []).push(m);
+}
+for (const [tierStr, list] of Object.entries(monsByTier)) {
+  const tier = Number(tierStr);
+  const ranked = [...list].sort(
+    (a, b) =>
+      field(b, "cultivationReward") - field(a, "cultivationReward") ||
+      field(b, "hp") - field(a, "hp") ||
+      field(b, "attack") - field(a, "attack") ||
+      stageIdxOf(field(b, "realmLabel")) - stageIdxOf(field(a, "realmLabel"))
+  );
+  let lastStage = STAGE_ORDER.length - 1;
+  for (const m of ranked) {
+    const label = field(m, "realmLabel");
+    const si = stageIdxOf(label);
+    check(si >= 0, `怪物标签含阶段字: ${field(m, "id")}`, label);
+    check(
+      si <= lastStage,
+      `tier ${tier} 阶段随实力单调不降: ${field(m, "id")} ${label}`,
+      `阶段 ${STAGE_ORDER[si]} 出现在更强的怪之后`
+    );
+    lastStage = Math.min(lastStage, si);
+    check(
+      label.includes(TIER_REALM_WORD[tier]),
+      `怪物标签境界字与档位对应: ${field(m, "id")}`,
+      `${label}（tier ${tier} 应为${TIER_REALM_WORD[tier]}）`
+    );
+  }
+  check(
+    ranked.some((m) => field(m, "realmLabel").includes("圆满")),
+    `tier ${tier} 至少一只圆满`,
+    ""
+  );
+  check(
+    field(ranked[0], "realmLabel").includes("圆满"),
+    `tier ${tier} 修为最高的怪是圆满: ${field(ranked[0], "id")}`,
+    field(ranked[0], "realmLabel")
+  );
+}
 // 第 8 步：12 只新怪奖励贴着同 tier 旧最优怪（不超顶、偏差 ≤20%），加怪只给选择多样性、不加收入。
 const OLD_TIER_TOP = { 5: 1300, 6: 1780, 7: 1980, 8: 2200, 9: 2380, 10: 2620 };
 const NEW_MONSTERS = [
@@ -289,8 +339,8 @@ check(branchCount === 1, "仅最终节点携带 choices 分支（主线表内）
 // ---------- 4. 丹药比例 / 秘境秒数（第 7 步） ----------
 console.log("\n[丹药 / 秘境缩放]");
 const pillPcts = [...src.matchAll(/cultivationPct:\s*([\d.]+)/g)].map((m) => Number(m[1]));
-// 表格导入后：27 味表格丹药中 19 味带 cultivationPct（8 修炼 + 11 突破）+ 4 味保留旧丹 = 23 味。
-check(pillPcts.length === 23, "丹药 cultivationPct 共 23 味", `实得 ${pillPcts.length}`);
+// 7–9 品丹导入后：21 味表格丹带 cultivationPct（19 味旧表 + 九转紫金丹/九转金丹）+ 4 味保留旧丹 = 25 味。
+check(pillPcts.length === 25, "丹药 cultivationPct 共 25 味", `实得 ${pillPcts.length}`);
 for (const p of pillPcts) {
   check(p >= 0.03 && p <= 0.35, `丹药比例在 3%–35%: ${p}`, `聚气丹 5% / 九转丹 35%`);
 }

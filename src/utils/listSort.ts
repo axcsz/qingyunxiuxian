@@ -11,6 +11,7 @@ import type {
   SpiritTreasureDef,
 } from "../types/game";
 import { rarityGrade } from "./pillGrade";
+import { pillGradeOf } from "./pillGrade";
 
 /** 行囊/坊市分组顺序：丹药 → 灵草 → 矿石 → 内丹 → 杂物。 */
 export const ITEM_CATEGORY_ORDER: Record<ItemCategory, number> = {
@@ -21,20 +22,22 @@ export const ITEM_CATEGORY_ORDER: Record<ItemCategory, number> = {
   gift: 4,
 };
 
-/** 物品通用：先按分类分组，组内按品级（凡=1…仙=6），再按价格，最后按名字兜底。 */
+/** 物品通用：先按分类分组，组内按丹药品阶（1–9 品；非丹药按品级凡=1…仙=6），再按价格，最后按名字兜底。 */
 export function compareItems(a: GameItem, b: GameItem): number {
+  const gradeA = a.category === "pill" ? pillGradeOf(a) : rarityGrade(a.rarity);
+  const gradeB = b.category === "pill" ? pillGradeOf(b) : rarityGrade(b.rarity);
   return (
     ITEM_CATEGORY_ORDER[a.category] - ITEM_CATEGORY_ORDER[b.category] ||
-    rarityGrade(a.rarity) - rarityGrade(b.rarity) ||
+    gradeA - gradeB ||
     a.price - b.price ||
     a.name.localeCompare(b.name, "zh")
   );
 }
 
-/** 丹方：按丹药品阶（凡=1…仙=6），再按炼制灵石花费，再按需丹道阶。 */
+/** 丹方：按丹药品阶（1–9 品；显式 grade 优先），再按炼制灵石花费，再按需丹道阶。 */
 export function compareRecipes(a: AlchemyRecipe, b: AlchemyRecipe): number {
   return (
-    rarityGrade(a.rarity) - rarityGrade(b.rarity) ||
+    pillGradeOf(a) - pillGradeOf(b) ||
     a.spiritStoneCost - b.spiritStoneCost ||
     a.minAlchemyLevel - b.minAlchemyLevel ||
     a.name.localeCompare(b.name, "zh")

@@ -6,9 +6,10 @@ import {
   HERB_GARDENS_CATALOG,
   ITEMS_CATALOG,
 } from "../data/cultivationData";
-import { GearSlot, PlayerState } from "../types/game";
+import { GearSlot, PillQuality, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
-import { itemGradeLabel, pillFullGradeLabel, pillGradeLabel } from "../utils/pillGrade";
+import { itemGradeLabel, pillGradeOf, pillGradeOnlyLabel } from "../utils/pillGrade";
+import { FURNACE_TIERS } from "../utils/pillQuality";
 import { compareGearByTier, compareItems, compareRecipes } from "../utils/listSort";
 import { BagPanel } from "./BagPanel";
 import {
@@ -25,6 +26,7 @@ interface AlchemyForgePanelProps {
   state: PlayerState;
   derived: DerivedStats;
   onBrewPill: (recipeId: string) => { success: boolean; message: string };
+  onUpgradeFurnace: () => string;
   onGatherHerbs: (gardenId: string) => string;
   onRefineArtifact: (oreId: "ore_black_iron" | "ore_star_sand" | "ore_meteor_iron") => {
     success: boolean;
@@ -35,7 +37,7 @@ interface AlchemyForgePanelProps {
   onBuyGear: (gearId: string) => string;
   onBuyItem: (itemId: string) => void;
   onSellItem: (itemId: string, qty: number) => string;
-  onUseItem: (itemId: string) => string;
+  onUseItem: (itemId: string, quality?: PillQuality) => string;
 }
 
 const SLOT_LABELS: Record<GearSlot, string> = {
@@ -51,6 +53,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
   state,
   derived,
   onBrewPill,
+  onUpgradeFurnace,
   onGatherHerbs,
   onRefineArtifact,
   onEquipGear,
@@ -62,6 +65,13 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<"alchemy" | "forge" | "gear" | "bag" | "market">("alchemy");
   const [feedback, setFeedback] = useState<string | null>(null);
+  // 炼丹炉（2026-12-07）：法器→仙器五档，灵石升级；炉子越好，成丹品质越高。
+  const furnaceIndex = Math.min(
+    FURNACE_TIERS.length - 1,
+    Math.max(0, state.furnaceTierIndex ?? 0)
+  );
+  const furnace = FURNACE_TIERS[furnaceIndex];
+  const nextFurnace = FURNACE_TIERS[furnaceIndex + 1] ?? null;
 
   const marketItemIds = [
     "herb_dewgrass",
@@ -212,7 +222,24 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                  <span>青铜古鼎 · 丹道 {state.alchemyLevel} 阶</span>
+                  <span>
+                    炼丹炉【{furnace.name}】 · {furnace.tier} · 品质加成 +{furnace.rollBonus}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>丹道 {state.alchemyLevel} 阶</span>
+                  {nextFurnace ? (
+                    <button
+                      type="button"
+                      onClick={() => setFeedback(onUpgradeFurnace())}
+                      className="px-2 py-0.5 rounded border border-[#A32C24]/40 dark:border-[#E06C5E]/40 text-[#A32C24] dark:text-[#E06C5E] font-medium hover:bg-[#A32C24]/10 dark:hover:bg-[#E06C5E]/10"
+                    >
+                      升鼎为【{nextFurnace.name}】 · {nextFurnace.upgradeCost} 灵石
+                    </button>
+                  ) : (
+                    <span className="font-medium text-[#2D5A4C] dark:text-[#6EC2A3]">
+                      丹鼎已至仙器极境
+                    </span>
+                  )}
                   {derived.isAlchemyPath && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -223,7 +250,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-                  每炉丹药皆可增长丹道火候；提高丹道阶位、流派转修丹修、佩戴玉佩法装与丹道道友护炉皆可提升成丹率。
+                  每炉丹药皆可增长丹道火候；提高丹道阶位、流派转修丹修、佩戴玉佩法装与丹道道友护炉皆可提升成丹率。成丹时按丹道阶位与丹炉品级掷出下/中/上/极品；7 品以上丹药成丹引丹雷劫，扛过方得丹，扛不过丹毁人伤。
                 </p>
               </div>
               <div className="w-full md:w-64 space-y-1.5 shrink-0">
@@ -330,6 +357,8 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[...ALCHEMY_RECIPES].sort(compareRecipes).map((recipe) => {
               const rate = Math.min(98, recipe.baseSuccessRate + derived.alchemySuccessBonus);
+              const pillItem = ITEMS_CATALOG[recipe.pillId];
+              const pillGrade = pillGradeOf(pillItem ?? recipe);
               const missingIngredients = recipe.ingredients.filter(
                 (ing) => (state.inventory[ing.itemId] ?? 0) < ing.count
               );
@@ -346,15 +375,20 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                       <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
-                        {(() => {
-                          const pill = ITEMS_CATALOG[recipe.pillId];
-                          return pill ? pillFullGradeLabel(pill) : pillGradeLabel(recipe.rarity);
-                        })()}
+                        {pillGradeOnlyLabel(pillItem ?? recipe)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>需丹道 {recipe.minAlchemyLevel} 阶</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-num">成丹率 {rate}%</span>
+                      {pillGrade >= 7 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
+                            丹成引雷劫
+                          </span>
+                        </>
+                      )}
                       {ITEMS_CATALOG[recipe.pillId]?.tribulationBoost ? (
                         <>
                           <span aria-hidden="true">·</span>
@@ -691,7 +725,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                        <span>{item.category === "pill" ? pillFullGradeLabel(item) : itemGradeLabel(item)}</span>
+                        <span>{itemGradeLabel(item)}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-num">持有 {owned}</span>
                       </div>

@@ -5,6 +5,7 @@ import {
 } from "../types/game";
 import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
+import { takePillQuality } from "../utils/pillQuality";
 import type { HandlerCtx } from "./types";
 
 export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean; message: string } => {
@@ -23,11 +24,23 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
     if (!prev) return prev;
     const nextInventory = { ...prev.inventory };
 
-    // Consume armed realm-appropriate breakthrough/tribulation pill if used
+    // Consume armed realm-appropriate breakthrough/tribulation pill if used;
+    // 渡劫丹按最高品质记账（突破成功率取持有最高品质的加成；无品质记录的旧档按中品计）。
+    let nextQualityCounts = prev.pillQualityCounts;
     if (prev.tribulationPillArmed && ctx.derived.bestTribulationPill) {
       const pillId = ctx.derived.bestTribulationPill.itemId;
+      const pillQuality = ctx.derived.bestTribulationPill.quality;
       if ((nextInventory[pillId] ?? 0) > 0) {
         nextInventory[pillId] -= 1;
+        if (pillQuality) {
+          nextQualityCounts = takePillQuality(
+            prev.pillQualityCounts,
+            prev.inventory,
+            pillId,
+            1,
+            [pillQuality]
+          ).counts;
+        }
       }
     }
 
@@ -50,6 +63,7 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
         maxLifespan: prev.maxLifespan + nextRealm.lifespanGain,
         luck: prev.luck + 2,
         inventory: nextInventory,
+        pillQualityCounts: nextQualityCounts,
         tribulationPillArmed: false,
       };
       return withChronicle(updated, reqTrib ? "渡劫" : "修行", resultMessage, 2);
@@ -62,6 +76,7 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
         cultivation: Math.floor(prev.cultivation * 0.7),
         hp: Math.max(15, Math.floor(prev.hp * 0.5)),
         inventory: nextInventory,
+        pillQualityCounts: nextQualityCounts,
         tribulationPillArmed: false,
       };
       return withChronicle(updated, reqTrib ? "渡劫" : "修行", resultMessage, 1);

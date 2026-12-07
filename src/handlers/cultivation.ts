@@ -24,6 +24,14 @@ import {
   meditationSecondsCultivation,
   realmScaledCultivation,
 } from "../utils/gameCalculations";
+import {
+  QUALITY_ORDER,
+  effectivePillQualityCounts,
+  qualityEffectMultiplier,
+  qualityToxicityMultiplier,
+  takePillQuality,
+} from "../utils/pillQuality";
+import type { PillQuality } from "../types/game";
 import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
@@ -210,10 +218,14 @@ const ROOT_TIER_UP_AVERAGES: Record<
   "仙品": { qiMultiplier: 4.2, tribulationBonus: 26, insightBonus: 30 },
 };
 
-/** 造化丹随机四项（自创口径：表格“随机一项属性+30”按四项折算；“小概率领悟神通”无神通系统，未落地）。 */
-const CREATION_PILL_ID = "pill_fortune_creation";
+/** 造化类丹药随机效果池（四项）：悟性 / 寿元 / 气血上限 / 修为。 */
+const CREATION_EFFECTS = ["insight", "lifespan", "maxHp", "cultivation"] as const;
 
-export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
+export const handleUseItem = (
+  ctx: HandlerCtx,
+  itemId: string,
+  quality?: PillQuality
+): string => {
   const item = ITEMS_CATALOG[itemId];
   if (!item || (ctx.state.inventory[itemId] ?? 0) <= 0) return "行囊中已无此物。";
 
@@ -244,7 +256,22 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
     return "根骨已至上限，此丹再服无益。";
   }
 
-  const mult = 1 + ctx.derived.pillEffectBonusPct / 100;
+  // 品质结算（2026-12-07）：服用的这颗丹按其品质结算效果与丹毒；未指定品质时取持有最低品质。
+  // 非丹药（灵芝）无品质，倍率恒为 1。品质效果倍率 ×0.8/1.0/1.3/1.8，丹毒倍率 ×1.5/1.0/0.5/0。
+  const useQuality: PillQuality | undefined =
+    item.category === "pill"
+      ? quality ??
+        QUALITY_ORDER.find(
+          (q) =>
+            effectivePillQualityCounts(state.inventory, state.pillQualityCounts, itemId)[q] > 0
+        ) ??
+        "中品"
+      : undefined;
+  const qMult = useQuality ? qualityEffectMultiplier(useQuality) : 1;
+  const toxMult = useQuality ? qualityToxicityMultiplier(useQuality) : 1;
+  const scaledToxicity = Math.round((item.toxicity ?? 0) * toxMult);
+
+  const mult = (1 + ctx.derived.pillEffectBonusPct / 100) * qMult;
   // 第 7 步：丹药修为 = 当前阶 required × cultivationPct（旧固定 cultivationGain 不再用于结算）。
   let cultAdd = Math.round(
     realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, item.cultivationPct ?? 0) *
@@ -253,35 +280,50 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
   const hpAdd = Math.round(
     ((item.hpRestorePct ?? 0) * ctx.derived.effectiveMaxHp + (item.hpRestore ?? 0)) * mult
   );
-  let insightAdd = item.insightBoost ?? 0;
-  let lifespanAdd = item.lifespanBoost ?? (itemId === "herb_lingzhi" ? 25 : 0);
+  let insightAdd = Math.round((item.insightBoost ?? 0) * qMult);
+  let lifespanAdd = Math.round(
+    (item.lifespanBoost ?? (itemId === "herb_lingzhi" ? 25 : 0)) * qMult
+  );
   let bonusHpGain = 0;
   let creationNote = "";
-  if (itemId === CREATION_PILL_ID) {
-    const roll = Math.floor(Math.random() * 4);
-    if (roll === 0) {
-      insightAdd += 5;
-      creationNote = "造化流转，悟性 +5";
-    } else if (roll === 1) {
-      lifespanAdd += 30;
-      creationNote = "造化流转，寿元上限 +30 年";
-    } else if (roll === 2) {
-      if (curBonusHp >= 30) {
-        // 根骨已满时气血选项改授寿元 +30 年。
-        lifespanAdd += 30;
-        creationNote = "造化流转：根骨已至上限，改为寿元上限 +30 年";
+  // 造化类丹药（自创口径：表格“随机一项属性+30”按四项折算；“小概率领悟神通”无神通系统，未落地）：
+  // 从四项效果池里取 creationRolls 项不同效果（造化丹 1 项，玄天造化丹 2 项），固定数值亦按品质缩放。
+  const creationRolls = item.creationRolls ?? 0;
+  if (creationRolls > 0) {
+    const pool = [...CREATION_EFFECTS];
+    const notes: string[] = [];
+    for (let i = 0; i < creationRolls && pool.length > 0; i++) {
+      const roll = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      if (roll === "insight") {
+        const gain = Math.round(5 * qMult);
+        insightAdd += gain;
+        notes.push(`造化流转，悟性 +${gain}`);
+      } else if (roll === "lifespan") {
+        const gain = Math.round(30 * qMult);
+        lifespanAdd += gain;
+        notes.push(`造化流转，寿元上限 +${gain} 年`);
+      } else if (roll === "maxHp") {
+        if (curBonusHp >= 30) {
+          // 根骨已满时气血选项改授寿元。
+          const gain = Math.round(30 * qMult);
+          lifespanAdd += gain;
+          notes.push(`造化流转：根骨已至上限，改为寿元上限 +${gain} 年`);
+        } else {
+          const gain = Math.min(Math.round(10 * qMult), 30 - curBonusHp);
+          bonusHpGain += gain;
+          notes.push(`造化流转，气血上限 +${gain}%`);
+        }
       } else {
-        bonusHpGain = Math.min(10, 30 - curBonusHp);
-        creationNote = `造化流转，气血上限 +${bonusHpGain}%`;
+        const gain = Math.round(
+          realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, 0.3) * mult
+        );
+        cultAdd += gain;
+        notes.push("造化流转，修为 +30%当前阶需求");
       }
-    } else {
-      cultAdd += Math.round(
-        realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, 0.3) * mult
-      );
-      creationNote = "造化流转，修为 +30%当前阶需求";
     }
+    creationNote = notes.join("；");
   } else if (hpPctGain > 0) {
-    bonusHpGain = Math.min(hpPctGain, 30 - curBonusHp);
+    bonusHpGain = Math.min(Math.round(hpPctGain * qMult), 30 - curBonusHp);
   }
 
   let rootNote = "";
@@ -314,20 +356,30 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
     parts.push(`出战灵宠【${petName}】升至 ${activePetEntry.level + 1} 阶`);
   }
   if (item.toxicity) {
-    parts.push(item.toxicity > 0 ? `丹毒 +${item.toxicity}` : `丹毒 ${item.toxicity}`);
+    parts.push(scaledToxicity > 0 ? `丹毒 +${scaledToxicity}` : scaledToxicity < 0 ? `丹毒 ${scaledToxicity}` : "丹毒 +0（极品无毒）");
   }
   if (creationNote) parts.push(creationNote);
   if (item.rootTierUp && hpPctGain > 0 && bonusHpGain === 0) {
     parts.push("根骨已至上限，气血未再提升");
   }
 
-  const msg = `服食炼化【${item.name}】：${parts.join("，") || "灵气入脉，神清气爽"}！`;
+  const msg = `服食炼化【${item.name}】${useQuality ? `（${useQuality}）` : ""}：${parts.join("，") || "灵气入脉，神清气爽"}！`;
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const d = computeDerivedStats(prev);
     const nextInv = { ...prev.inventory };
     nextInv[itemId] = Math.max(0, (nextInv[itemId] ?? 0) - 1);
+    let nextQualityCounts = prev.pillQualityCounts;
+    if (item.category === "pill" && useQuality) {
+      nextQualityCounts = takePillQuality(
+        prev.pillQualityCounts,
+        prev.inventory,
+        itemId,
+        1,
+        [useQuality]
+      ).counts;
+    }
     const nextCounts = item.lifetimeLimit
       ? { ...(prev.pillUseCounts ?? {}), [itemId]: ((prev.pillUseCounts ?? {})[itemId] ?? 0) + 1 }
       : prev.pillUseCounts;
@@ -344,9 +396,10 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
         insight: prev.insight + insightAdd,
         maxLifespan: prev.maxLifespan + lifespanAdd,
         inventory: nextInv,
+        pillQualityCounts: nextQualityCounts,
         spiritRoot: nextRoot,
         pets: nextPets,
-        pillToxicity: Math.min(200, Math.max(0, (prev.pillToxicity ?? 0) + (item.toxicity ?? 0))),
+        pillToxicity: Math.min(200, Math.max(0, (prev.pillToxicity ?? 0) + scaledToxicity)),
         activeCombatBuff: item.combatBuff
           ? { ...item.combatBuff, expiresAt: now + item.combatBuff.durationMs }
           : prev.activeCombatBuff,
@@ -375,10 +428,19 @@ export const handleUseRevivePill = (ctx: HandlerCtx): string => {
     const d = computeDerivedStats(prev);
     const nextInv = { ...prev.inventory };
     nextInv[pillId] = Math.max(0, (nextInv[pillId] ?? 0) - 1);
+    // 还魂丹按持有最低品质记账（复活效果固定，与品质无关）。
+    const nextQualityCounts = takePillQuality(
+      prev.pillQualityCounts,
+      prev.inventory,
+      pillId,
+      1,
+      QUALITY_ORDER
+    ).counts;
     return withChronicle(
       {
         ...prev,
         inventory: nextInv,
+        pillQualityCounts: nextQualityCounts,
         pillUseCounts: { ...(prev.pillUseCounts ?? {}), [pillId]: used + 1 },
         maxLifespan: prev.maxLifespan + 50,
         hp: Math.round(d.effectiveMaxHp * 0.5),

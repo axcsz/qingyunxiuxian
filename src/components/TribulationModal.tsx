@@ -210,10 +210,10 @@ export const TribulationModal: React.FC<TribulationModalProps> = ({
                     >
                       <span>
                         {state.tribulationPillArmed
-                          ? `已含服护道丹：${bestPill.name}（${
+                          ? `已含服护道丹：${bestPill.name}（${bestPill.quality} · ${
                               bestPill.isMatchedTier ? "本境契合" : "跨阶衰减"
                             } +${bestPill.boost}%）`
-                          : `备服护道丹：${bestPill.name}（共余 ${wardPillsCount} 枚辅助丹药）`}
+                          : `备服护道丹：${bestPill.name}（${bestPill.quality} · 共余 ${wardPillsCount} 枚辅助丹药）`}
                       </span>
                       <span className="shrink-0">
                         {state.tribulationPillArmed ? "已开启" : "点击启用"}

@@ -17,6 +17,7 @@ import {
   ActiveEncounter,
   CultivationPathId,
   EncounterChoice,
+  PillQuality,
   ThemeMode,
   TrialGroundId,
 } from "./types/game";
@@ -31,6 +32,7 @@ import {
   handleEquipGear as handleEquipGearHandler,
   handleUpgradeGear as handleUpgradeGearHandler,
   handleBuyGear as handleBuyGearHandler,
+  handleUpgradeFurnace as handleUpgradeFurnaceHandler,
 } from "./handlers/alchemy";
 import {
   handleAttemptBreakthrough as handleAttemptBreakthroughHandler,
@@ -216,6 +218,8 @@ export default function App() {
 
   const handleBrewPill = (recipeId: string) => handleBrewPillHandler(ctx, recipeId);
 
+  const handleUpgradeFurnace = () => handleUpgradeFurnaceHandler(ctx);
+
   const handleGatherHerbs = (gardenId: string) => handleGatherHerbsHandler(ctx, gardenId);
 
   const handleRefineArtifact = (oreId: "ore_black_iron" | "ore_star_sand" | "ore_meteor_iron") => handleRefineArtifactHandler(ctx, oreId);
@@ -264,7 +268,8 @@ export default function App() {
     insightGain: number
   ) => handleUpdateCompanionChatHandler(ctx, companionId, playerText, replyText, mood, affinityDelta, insightGain);
 
-  const handleUseItem = (itemId: string) => handleUseItemHandler(ctx, itemId);
+  const handleUseItem = (itemId: string, quality?: PillQuality) =>
+    handleUseItemHandler(ctx, itemId, quality);
 
   const handleUseRevivePill = () => handleUseRevivePillHandler(ctx);
 
@@ -424,6 +429,7 @@ export default function App() {
               state={gameState}
               derived={derived}
               onBrewPill={handleBrewPill}
+              onUpgradeFurnace={handleUpgradeFurnace}
               onGatherHerbs={handleGatherHerbs}
               onRefineArtifact={handleRefineArtifact}
               onEquipGear={handleEquipGear}

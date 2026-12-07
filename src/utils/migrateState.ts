@@ -9,7 +9,8 @@ import {
   regionUnlocked,
 } from "../data/cultivationData";
 import { CAVE_ARRAY_MAX_LEVEL, MAX_ALCHEMY_LEVEL } from "./gameCalculations";
-import { CompanionDef, CompanionRelation, PlayerState } from "../types/game";
+import { FURNACE_TIERS, effectivePillQualityCounts } from "./pillQuality";
+import { CompanionDef, CompanionRelation, PillQuality, PlayerState } from "../types/game";
 
 // 从旧存档/云端存档恢复时补齐缺失字段、钳制境界下标、补默认道友档案。
 // 由 App.tsx 逐字抽出，行为不变。
@@ -110,6 +111,19 @@ export function migrateState(parsed: PlayerState): PlayerState {
     knownTechniqueIds.has(id)
   );
 
+  // 炼丹炉与品质记账（2026-12-07）：炉子档位钳制 0–4，缺失默认青铜古鼎；
+  // 旧档丹药无品质记录，一律按中品计；记账与持有量对不上时低品质先扣、不足按中品补齐。
+  const migratedQualityCounts: Record<string, Partial<Record<PillQuality, number>>> = {};
+  for (const [id, count] of Object.entries(migratedInventory)) {
+    const item = ITEMS_CATALOG[id];
+    if (!item || item.category !== "pill" || count <= 0) continue;
+    migratedQualityCounts[id] = effectivePillQualityCounts(
+      migratedInventory,
+      parsed.pillQualityCounts,
+      id
+    );
+  }
+
   return {
     ...parsed,
     inventory: migratedInventory,
@@ -154,6 +168,11 @@ export function migrateState(parsed: PlayerState): PlayerState {
     meridians: parsed.meridians ?? {},
     activeFortune: parsed.activeFortune ?? null,
     pillToxicity: Math.min(200, Math.max(0, parsed.pillToxicity ?? 0)),
+    furnaceTierIndex: Math.min(
+      FURNACE_TIERS.length - 1,
+      Math.max(0, parsed.furnaceTierIndex ?? 0)
+    ),
+    pillQualityCounts: migratedQualityCounts,
     activeCombatBuff: parsed.activeCombatBuff,
     pillUseCounts: parsed.pillUseCounts ?? {},
     bonusMaxHpPct: Math.min(30, Math.max(0, parsed.bonusMaxHpPct ?? 0)),

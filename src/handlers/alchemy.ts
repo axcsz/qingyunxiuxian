@@ -14,6 +14,17 @@ import {
   MAX_ALCHEMY_LEVEL,
   alchemySuccessRate,
 } from "../utils/gameCalculations";
+import { pillGradeOf } from "../utils/pillGrade";
+import {
+  FURNACE_TIERS,
+  QUALITY_ORDER,
+  addPillQualityCounts,
+  furnaceTierOf,
+  qualityPriceMultiplier,
+  rollPillQuality,
+  rollPillTribulation,
+  takePillQuality,
+} from "../utils/pillQuality";
 import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
@@ -26,11 +37,37 @@ export const handleBrewPill = (ctx: HandlerCtx, recipeId: string): { success: bo
   const success = Math.random() * 100 <= rate;
   const doubleYield = success && ctx.derived.isAlchemyPath && Math.random() < 0.25;
   const qty = success ? (doubleYield ? 2 : 1) : 0;
-  const msg = success
-    ? doubleYield
-      ? `炉盖轻启，祥云绕鼎！触发【丹修】一炉双丹奇效，炼成【${recipe.name}】两枚！`
-      : `炉盖轻启，丹香四溢！成功炼成【${recipe.name}】一枚。`
-    : `火候微失，炉中传来一声闷响，【${recipe.name}】化作一捧焦灰。`;
+
+  // 炼成掷品质（2026-12-07）：丹道等级 + 炼丹炉品级决定下/中/上/极品；一炉同批同品质。
+  const pill = ITEMS_CATALOG[recipe.pillId];
+  const pillGrade = pill ? pillGradeOf(pill) : 1;
+  const quality = success
+    ? rollPillQuality(ctx.state.alchemyLevel, recipe.minAlchemyLevel, ctx.state.furnaceTierIndex)
+    : "中品";
+  // 丹雷劫（7 品及以上）：成丹后按境界档与品阶之差判定，失败则丹毁人伤。
+  const tribulationHit = success && pillGrade >= 7;
+  const tribulationPassed = tribulationHit
+    ? rollPillTribulation(ctx.derived.currentRealm.tier, pillGrade)
+    : true;
+  const hpLoss = tribulationHit && !tribulationPassed
+    ? Math.max(1, Math.floor(ctx.derived.effectiveMaxHp * 0.2))
+    : 0;
+  const finalQty = tribulationPassed ? qty : 0;
+
+  let msg: string;
+  if (!success) {
+    msg = `火候微失，炉中传来一声闷响，【${recipe.name}】化作一捧焦灰。`;
+  } else if (!tribulationPassed) {
+    msg = `丹成之际丹雷劫骤降，九道雷火劈落丹鼎！未能扛过雷劫，【${recipe.name}】毁于雷火，气血 -${hpLoss}。`;
+  } else if (doubleYield) {
+    msg = tribulationHit
+      ? `炉盖轻启，祥云绕鼎！触发【丹修】一炉双丹奇效，丹成之际丹雷劫降临，硬扛雷火而丹不毁，炼成【${recipe.name}】两枚（${quality}）！`
+      : `炉盖轻启，祥云绕鼎！触发【丹修】一炉双丹奇效，炼成【${recipe.name}】两枚（${quality}）！`
+  } else {
+    msg = tribulationHit
+      ? `炉盖轻启，丹香四溢！丹成之际丹雷劫降临，硬扛雷火而丹不毁，成功炼成【${recipe.name}】一枚（${quality}）。`
+      : `炉盖轻启，丹香四溢！成功炼成【${recipe.name}】一枚（${quality}）。`
+  }
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
@@ -48,22 +85,50 @@ export const handleBrewPill = (ctx: HandlerCtx, recipeId: string): { success: bo
     }
     if (nextAlchLevel >= MAX_ALCHEMY_LEVEL) nextAlchExp = 0;
 
-    if (qty > 0) {
-      nextInv[recipe.pillId] = (nextInv[recipe.pillId] ?? 0) + qty;
+    let nextQualityCounts = prev.pillQualityCounts;
+    if (finalQty > 0) {
+      nextInv[recipe.pillId] = (nextInv[recipe.pillId] ?? 0) + finalQty;
+      nextQualityCounts = addPillQualityCounts(nextQualityCounts, recipe.pillId, quality, finalQty);
     }
 
     const updated: PlayerState = {
       ...prev,
       spiritStones: Math.max(0, prev.spiritStones - recipe.spiritStoneCost),
       inventory: nextInv,
+      pillQualityCounts: nextQualityCounts,
       alchemyExp: nextAlchExp,
       alchemyLevel: nextAlchLevel,
+      hp: tribulationHit && !tribulationPassed ? Math.max(15, prev.hp - hpLoss) : prev.hp,
     };
-    return withChronicle(updated, "丹器", msg, 0);
+    return withChronicle(updated, "丹器", msg, tribulationHit && !tribulationPassed ? 1 : 0);
   });
 
-  inkAudio.playChime(success ? 659.25 : 220, 0.25);
-  return { success, message: msg };
+  inkAudio.playChime(success && tribulationPassed ? 659.25 : 220, 0.25);
+  return { success: success && tribulationPassed, message: msg };
+};
+
+/** 炼丹炉升级（2026-12-07）：法器→仙器共五档，灵石一次一档；炉子越好，炼成高品质的概率越高。 */
+export const handleUpgradeFurnace = (ctx: HandlerCtx): string => {
+  const cur = Math.min(FURNACE_TIERS.length - 1, Math.max(0, ctx.state.furnaceTierIndex ?? 0));
+  if (cur >= FURNACE_TIERS.length - 1) return "丹鼎已至仙器极境，无可再升。";
+  const next = FURNACE_TIERS[cur + 1];
+  if (ctx.state.spiritStones < next.upgradeCost) {
+    return `升鼎需 ${next.upgradeCost} 枚灵石，当前灵石不足。`;
+  }
+  ctx.setGameState((prev) => {
+    if (!prev) return prev;
+    return withChronicle(
+      {
+        ...prev,
+        spiritStones: prev.spiritStones - next.upgradeCost,
+        furnaceTierIndex: cur + 1,
+      },
+      "丹器",
+      `以灵石重铸丹鼎，【${furnaceTierOf(cur).name}】升为【${next.name}】（${next.tier}），成丹品质更上一层！`
+    );
+  });
+  inkAudio.playPentatonicAscend();
+  return `丹鼎升为【${next.name}】（${next.tier}）！`;
 };
 
 export const handleGatherHerbs = (ctx: HandlerCtx, gardenId: string): string => {
@@ -198,24 +263,48 @@ export const handleSellItem = (ctx: HandlerCtx, itemId: string, qty: number): st
   const owned = ctx.state.inventory[itemId] ?? 0;
   const sellCount = Math.min(qty, owned);
   if (!item || sellCount <= 0) return "行囊中无此物可售。";
-  const unitPrice = Math.max(5, Math.floor(item.price * 0.6));
-  const totalGain = unitPrice * sellCount;
+  // 丹药按品质结算：先卖低品质，单价 = 坊市价 × 品质价格倍率 × 0.6（下限 5 灵石）。
+  let totalGain = 0;
+  let soldNote = "";
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const curOwned = prev.inventory[itemId] ?? 0;
     const actual = Math.min(sellCount, curOwned);
     if (actual <= 0) return prev;
+    let gain = 0;
+    let nextQualityCounts = prev.pillQualityCounts;
+    if (item.category === "pill") {
+      const { counts, taken } = takePillQuality(
+        prev.pillQualityCounts,
+        prev.inventory,
+        itemId,
+        actual,
+        QUALITY_ORDER
+      );
+      nextQualityCounts = counts;
+      for (const t of taken) {
+        gain +=
+          Math.max(5, Math.floor(item.price * qualityPriceMultiplier(t.quality) * 0.6)) * t.qty;
+      }
+      soldNote = taken.map((t) => `${t.quality}×${t.qty}`).join("、");
+    } else {
+      gain = Math.max(5, Math.floor(item.price * 0.6)) * actual;
+    }
+    totalGain = gain;
     return {
       ...prev,
-      spiritStones: prev.spiritStones + unitPrice * actual,
+      spiritStones: prev.spiritStones + gain,
       inventory: {
         ...prev.inventory,
         [itemId]: curOwned - actual,
       },
+      pillQualityCounts: nextQualityCounts,
     };
   });
   inkAudio.playChime(659.25, 0.16);
-  return `典当【${item.name}】x${sellCount}，获灵石 +${totalGain} 枚。`;
+  return item.category === "pill" && soldNote
+    ? `典当【${item.name}】（${soldNote}），获灵石 +${totalGain} 枚。`
+    : `典当【${item.name}】x${sellCount}，获灵石 +${totalGain} 枚。`;
 };
 
 export const handleEquipGear = (ctx: HandlerCtx, gearId: string): string => {

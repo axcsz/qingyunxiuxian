@@ -87,11 +87,16 @@ export interface CombatBuffDef {
   hpLossOnEndPct?: number;
 }
 
+/** 丹药品质：下/中/上/极品。炼成时掷出（见 pillQuality.ts），行囊按品质分开存放。 */
+export type PillQuality = "下品" | "中品" | "上品" | "极品";
+
 export interface GameItem {
   id: string;
   name: string;
   category: ItemCategory;
   rarity: SpiritRootRarity;
+  /** 丹药显式品阶 1–9（不填时由 rarity 映射：凡=1…仙=6；7–9 品丹须填，如 DY053–056）。 */
+  grade?: number;
   description: string;
   effectText: string;
   sourceHint?: string;
@@ -106,12 +111,12 @@ export interface GameItem {
   affinityBoost?: number;
   insightBoost?: number;
   lifespanBoost?: number;
-  /** 丹纹（仅展示，不算数值）：表格丹 2 纹，保留旧丹 9 纹（极品九纹口径）。 */
-  danwen?: number;
   /** 丹毒变化值（正加负减）：表格丹按丹毒·中品基准，解毒类为负值；服丹后计入 PlayerState.pillToxicity。 */
   toxicity?: number;
   /** 终身服用上限（颗）：达上限后拒绝服用、不消耗。 */
   lifetimeLimit?: number;
+  /** 造化类丹药：服用时从四项随机效果池里取几项不同效果（造化丹 1，玄天造化丹 2）。 */
+  creationRolls?: number;
   /** 洗髓丹：灵根升一档（凡→灵→宝→地→天→仙）。 */
   rootTierUp?: boolean;
   /** 化形丹：出战灵宠 level +1。 */
@@ -130,6 +135,8 @@ export interface AlchemyRecipe {
   pillId: string;
   name: string;
   rarity: SpiritRootRarity;
+  /** 丹药显式品阶 1–9（不填时由 rarity 映射；7–9 品丹方须填）。 */
+  grade?: number;
   minAlchemyLevel: number;
   baseSuccessRate: number;
   ingredients: { itemId: string; count: number }[];
@@ -631,6 +638,10 @@ export interface PlayerState {
   selectedMonsterId: string;
   alchemyLevel: number;
   alchemyExp: number;
+  /** 炼丹炉品级下标 0–4（法器→仙器，见 pillQuality.ts FURNACE_TIERS；旧档默认 0）。 */
+  furnaceTierIndex?: number;
+  /** 行囊丹药按品质分开的颗数：pillId → {品质: 颗数}；缺失/不足的部分按中品计（旧档、奖励与掉落所得丹均按中品）。 */
+  pillQualityCounts?: Record<string, Partial<Record<PillQuality, number>>>;
   sectId: string | null;
   sectContribution: number;
   sectRankIndex: number;

@@ -18,6 +18,7 @@ import {
   CultivationPathDef,
   GearSlot,
   MonsterDef,
+  PillQuality,
   PlayerState,
   RaceDef,
   RealmStage,
@@ -26,6 +27,13 @@ import {
   SectDef,
   TowerFloorDef,
 } from "../types/game";
+import {
+  PillQualityCounts,
+  QUALITY_INDEX,
+  QUALITY_ORDER,
+  effectivePillQualityCounts,
+  qualityEffectMultiplier,
+} from "./pillQuality";
 
 export interface DerivedStats {
   currentRealm: RealmStage;
@@ -53,6 +61,8 @@ export interface DerivedStats {
     boost: number;
     isMatchedTier: boolean;
     pillTier: number;
+    /** 备服时取用的品质（持有品质中最高者；无账本按中品）。 */
+    quality: PillQuality;
   } | null;
   requiresTribulation: boolean;
   isInfiniteLifespan: boolean;
@@ -145,9 +155,15 @@ export function capCultivationToRealm(cultivation: number, requiredCultivation: 
   return Math.min(requiredCultivation * 1.25, cultivation);
 }
 
+/**
+ * 渡劫备服丹：取加成最高的丹药。品质计入加成（取该丹持有品质中最高者 × 效果倍率，
+ * 无品质账本的丹按中品计）；跨阶仍衰减为 max(4, round(加成×0.4))。
+ * qualityCounts 缺省时全部按中品计（测试与旧调用保持行为不变）。
+ */
 export function getBestTribulationPill(
   inventory: Record<string, number>,
-  targetTier: number
+  targetTier: number,
+  qualityCounts?: PillQualityCounts
 ): DerivedStats["bestTribulationPill"] {
   const candidates = Object.values(ITEMS_CATALOG)
     .filter((item) => Boolean(item.tribulationBoost && (inventory[item.id] ?? 0) > 0))
@@ -155,13 +171,23 @@ export function getBestTribulationPill(
       const rawBoost = item.tribulationBoost ?? 0;
       const pillTier = item.tribulationTier ?? 1;
       const isMatchedTier = pillTier >= targetTier;
-      const boost = isMatchedTier ? rawBoost : Math.max(4, Math.round(rawBoost * 0.4));
+      // 渡劫备服取最高品质（最关键的一刻用最好的丹）。
+      const owned = effectivePillQualityCounts(inventory, qualityCounts, item.id);
+      const quality =
+        QUALITY_ORDER.filter((q) => owned[q] > 0).sort(
+          (a, b) => QUALITY_INDEX[b] - QUALITY_INDEX[a]
+        )[0] ?? "中品";
+      const qualityBoost = Math.round(rawBoost * qualityEffectMultiplier(quality));
+      const boost = isMatchedTier
+        ? qualityBoost
+        : Math.max(4, Math.round(qualityBoost * 0.4));
       return {
         itemId: item.id,
         name: item.name,
         boost,
         isMatchedTier,
         pillTier,
+        quality,
       };
     });
 
@@ -572,7 +598,11 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
   }
 
   const targetBreakthroughTier = nextRealm ? nextRealm.tier : currentRealm.tier;
-  const bestTribulationPill = getBestTribulationPill(state.inventory, targetBreakthroughTier);
+  const bestTribulationPill = getBestTribulationPill(
+    state.inventory,
+    targetBreakthroughTier,
+    state.pillQualityCounts
+  );
 
   if (state.tribulationPillArmed && bestTribulationPill) {
     tribulationBreakdown.push({
