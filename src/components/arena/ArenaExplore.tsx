@@ -4,6 +4,7 @@ import {
   MAIN_STORY_NODES,
   REGION_REALM_GATES,
   REGIONS,
+  regionUnlocked,
 } from "../../data/cultivationData";
 import {
   ActiveEncounter,
@@ -55,16 +56,19 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
 
   // 第 5 步：奇遇按境界分池（minRealmIndex/maxRealmIndex）+ 排除已触发的一次性奇遇，
   // 再按原有 65% 概率优先当前地界；合格池为空时回退到全表（与原有回退逻辑一致）。
+  // 地界与任务同调：奇遇只出自已开放的地界（地界按境界开放，奇遇按境界归属地界）。
   const handleTriggerLocalEncounter = () => {
     onNotice(null);
     const seenOnce = new Set(state.seenEncounters ?? []);
-    const eligible = LOCAL_ENCOUNTERS.filter(
+    const tier = derived.currentRealm.tier;
+    const unlockedEncounters = LOCAL_ENCOUNTERS.filter((e) => regionUnlocked(e.region, tier));
+    const eligible = unlockedEncounters.filter(
       (e) =>
         (e.minRealmIndex ?? 0) <= state.realmIndex &&
         (e.maxRealmIndex ?? Number.MAX_SAFE_INTEGER) >= state.realmIndex &&
         !(e.once && seenOnce.has(e.title))
     );
-    const pool = eligible.length > 0 ? eligible : LOCAL_ENCOUNTERS;
+    const pool = eligible.length > 0 ? eligible : unlockedEncounters;
     const regionPool = pool.filter((e) => e.region === state.currentRegion);
     const finalPool =
       regionPool.length > 0 && Math.random() < 0.65 ? regionPool : pool;

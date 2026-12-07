@@ -1,5 +1,6 @@
 import {
   COMPANIONS_CATALOG,
+  MONSTERS_CATALOG,
   REALM_STAGES,
   REGIONS,
   highestUnlockedRegion,
@@ -71,6 +72,13 @@ export function migrateState(parsed: PlayerState): PlayerState {
     ? rawRegion
     : highestUnlockedRegion(currentTier);
 
+  // 刷怪难度同调：旧档选中的妖兽若在其境界去不了的地界，回落到已开放地界的首只妖兽。
+  const rawMonster = MONSTERS_CATALOG.find((m) => m.id === parsed.selectedMonsterId);
+  const selectedMonsterId =
+    rawMonster && regionUnlocked(rawMonster.region, currentTier)
+      ? rawMonster.id
+      : (MONSTERS_CATALOG.find((m) => regionUnlocked(m.region, currentTier))?.id ?? "mon_wolf");
+
   return {
     ...parsed,
     race: parsed.race ?? "human",
@@ -83,7 +91,7 @@ export function migrateState(parsed: PlayerState): PlayerState {
     caveArrayLevel: Math.min(CAVE_ARRAY_MAX_LEVEL, Math.max(1, parsed.caveArrayLevel ?? 1)),
     alchemyLevel: Math.min(MAX_ALCHEMY_LEVEL, Math.max(1, parsed.alchemyLevel ?? 1)),
     autoHunt: Boolean(parsed.autoHunt),
-    selectedMonsterId: parsed.selectedMonsterId || "mon_wolf",
+    selectedMonsterId,
     companionProfiles: migratedProfiles,
     companions: migratedCompanions,
     treasures: parsed.treasures ?? {

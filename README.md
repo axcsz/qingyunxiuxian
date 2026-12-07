@@ -32,11 +32,6 @@ npm test           # 数值与安全测试
 npm run lint       # tsc --noEmit
 ```
 
-环境变量（见 `.env.example`，勿提交 `.env`）：
-
-- `GEMINI_API_KEY`：道友 AI 对话所需，未配置时对话接口返回 503
-- `SAVE_SIGNING_SECRET`：存档 HMAC 签名密钥（至少 16 位，建议 `openssl rand -hex 32`），未配置时只做范围校验
-
 ## 部署
 
 推送到 `main` 分支后，GitHub Actions 自动部署到 Cloudflare（Worker + 静态资源），自定义域名 `xiuxian.axcs.top`。
@@ -45,14 +40,11 @@ npm run lint       # tsc --noEmit
 
 - `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`：部署与建库所需
 - `CUSTOM_DOMAIN`：自定义域名
-- `GEMINI_API_KEY`（可选）：启用道友 AI 对话
-- `SAVE_SIGNING_SECRET`（可选）：启用存档签名
 
 ## 安全
 
-- 存档 HMAC-SHA256 签名 + 范围校验，服务端验签；旧档一次性迁移宽容
+- 存档服务端范围校验，防篡改
 - 注册/登录/保存限流 10 次/分钟；登录失败 5 次锁定 15 分钟
-- 道友对话限流 5 次/分钟/账号、20 次/分钟/IP
 - 会话有效期 24 小时，浏览器刷新后自动恢复登录
 
 ## 项目结构

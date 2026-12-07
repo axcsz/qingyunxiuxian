@@ -1,5 +1,5 @@
 import React from "react";
-import { MONSTERS_CATALOG } from "../../data/cultivationData";
+import { MONSTERS_CATALOG, regionUnlocked } from "../../data/cultivationData";
 import { BattleReport, PlayerState } from "../../types/game";
 import type { DerivedStats } from "../../utils/gameCalculations";
 import { Pause, Play, Swords } from "lucide-react";
@@ -22,8 +22,12 @@ export const ArenaHunt: React.FC<ArenaHuntProps> = ({
   onFightMonster,
   onToggleAutoHunt,
 }) => {
+  // 地界与难度同调：只列出已开放地界的妖兽（妖兽按推荐境界归属地界）。
+  const visibleMonsters = MONSTERS_CATALOG.filter((m) =>
+    regionUnlocked(m.region, derived.currentRealm.tier)
+  );
   const selectedMonster =
-    MONSTERS_CATALOG.find((m) => m.id === state.selectedMonsterId) ?? MONSTERS_CATALOG[0];
+    visibleMonsters.find((m) => m.id === state.selectedMonsterId) ?? visibleMonsters[0];
 
   return (
   <div className="bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg p-5 sm:p-6 space-y-5">
@@ -62,7 +66,7 @@ export const ArenaHunt: React.FC<ArenaHuntProps> = ({
     </div>
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-      {MONSTERS_CATALOG.map((mon) => {
+      {visibleMonsters.map((mon) => {
         const selected = mon.id === selectedMonster.id;
         const matchesTier = mon.recommendedTier === derived.currentRealm.tier;
         return (

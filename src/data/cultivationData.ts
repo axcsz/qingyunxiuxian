@@ -1725,7 +1725,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "碧水寒渊蟒",
     realmLabel: "炼气圆满妖兽",
     recommendedTier: 1,
-    region: "云梦泽畔",
+    region: "青岚山脉",
     hp: 210,
     attack: 26,
     defense: 11,
@@ -1785,7 +1785,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "血牙狼王",
     realmLabel: "筑基境妖兽",
     recommendedTier: 2,
-    region: "青岚山脉",
+    region: "太古剑冢",
     hp: 800,
     attack: 70,
     defense: 30,
@@ -1803,7 +1803,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "寒潭蛟雏",
     realmLabel: "筑基圆满妖兽",
     recommendedTier: 2,
-    region: "云梦泽畔",
+    region: "太古剑冢",
     hp: 1050,
     attack: 85,
     defense: 38,
@@ -1824,7 +1824,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "幽冥铁甲煞将",
     realmLabel: "金丹初阶邪祟",
     recommendedTier: 3,
-    region: "幽冥古墟",
+    region: "云梦泽畔",
     hp: 1650,
     attack: 165,
     defense: 75,
@@ -1843,7 +1843,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "紫电鹏",
     realmLabel: "金丹境妖禽",
     recommendedTier: 3,
-    region: "太古剑冢",
+    region: "云梦泽畔",
     hp: 2400,
     attack: 190,
     defense: 90,
@@ -1880,7 +1880,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "九渊紫电雷蛟",
     realmLabel: "元婴期霸主",
     recommendedTier: 4,
-    region: "天机仙坊",
+    region: "幽冥古墟",
     hp: 4600,
     attack: 420,
     defense: 190,
@@ -1901,7 +1901,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "玄铁巨犀",
     realmLabel: "元婴境妖兽",
     recommendedTier: 4,
-    region: "太古剑冢",
+    region: "幽冥古墟",
     hp: 6500,
     attack: 480,
     defense: 220,
@@ -1937,7 +1937,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "赤霄焚天炎魔",
     realmLabel: "化神期妖尊",
     recommendedTier: 5,
-    region: "幽冥古墟",
+    region: "天机仙坊",
     hp: 22000,
     attack: 2000,
     defense: 820,
@@ -1958,7 +1958,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "熔火麒麟雏",
     realmLabel: "化神后期瑞兽",
     recommendedTier: 5,
-    region: "幽冥古墟",
+    region: "天机仙坊",
     hp: 24000,
     attack: 1900,
     defense: 640,
@@ -1978,7 +1978,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "上古真龙",
     realmLabel: "炼虚期古兽",
     recommendedTier: 6,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 48000,
     attack: 4200,
     defense: 1500,
@@ -2016,7 +2016,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "饕餮",
     realmLabel: "合体期凶兽",
     recommendedTier: 7,
-    region: "幽冥古墟",
+    region: "天机仙坊",
     hp: 130000,
     attack: 11000,
     defense: 3800,
@@ -2035,7 +2035,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "渊墟噬天魔君",
     realmLabel: "大乘期魔主",
     recommendedTier: 8,
-    region: "太古剑冢",
+    region: "天机仙坊",
     hp: 140000,
     attack: 12000,
     defense: 6000,
@@ -2054,7 +2054,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "渡劫天兽",
     realmLabel: "渡劫期天兽",
     recommendedTier: 9,
-    region: "太古剑冢",
+    region: "天机仙坊",
     hp: 650000,
     attack: 52000,
     defense: 20000,
@@ -2095,7 +2095,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "白虎后裔",
     realmLabel: "化神境神兽后裔",
     recommendedTier: 5,
-    region: "太古剑冢",
+    region: "天机仙坊",
     hp: 26000,
     attack: 2100,
     defense: 780,
@@ -2113,7 +2113,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "朱雀后裔",
     realmLabel: "化神境神兽后裔",
     recommendedTier: 5,
-    region: "幽冥古墟",
+    region: "天机仙坊",
     hp: 23000,
     attack: 1800,
     defense: 700,
@@ -2131,7 +2131,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "玄武后裔",
     realmLabel: "炼虚境神兽后裔",
     recommendedTier: 6,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 58000,
     attack: 4800,
     defense: 1800,
@@ -2167,7 +2167,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "九尾天狐",
     realmLabel: "合体境妖狐",
     recommendedTier: 7,
-    region: "青岚山脉",
+    region: "天机仙坊",
     hp: 150000,
     attack: 9500,
     defense: 4200,
@@ -2205,7 +2205,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "寒渊冰龙雏",
     realmLabel: "大乘境冰龙",
     recommendedTier: 8,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 320000,
     attack: 15000,
     defense: 9000,
@@ -2223,7 +2223,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "双头蛟龙",
     realmLabel: "大乘境蛟龙",
     recommendedTier: 8,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 380000,
     attack: 18000,
     defense: 11000,
@@ -2241,7 +2241,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "雷劫兽",
     realmLabel: "渡劫期雷兽",
     recommendedTier: 9,
-    region: "太古剑冢",
+    region: "天机仙坊",
     hp: 800000,
     attack: 45000,
     defense: 20000,
@@ -2259,7 +2259,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "三头蛟",
     realmLabel: "渡劫期蛟龙",
     recommendedTier: 9,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 950000,
     attack: 55000,
     defense: 24000,
@@ -2277,7 +2277,7 @@ export const MONSTERS_CATALOG: MonsterDef[] = [
     name: "真龙幼体",
     realmLabel: "真仙境真龙",
     recommendedTier: 10,
-    region: "云梦泽畔",
+    region: "天机仙坊",
     hp: 1800000,
     attack: 95000,
     defense: 48000,
@@ -3522,6 +3522,10 @@ export const REGIONS = [
 
 // 历练地界境界门槛：按境界开放，最低门槛为筑基期（太古剑冢）；
 // 青岚山脉为开局地界，炼气期即可前往。
+// 地界与内容同调：妖兽按 recommendedTier、奇遇按 minRealmIndex 归属地界
+// （1阶→青岚、2阶→太古、3阶→云梦、4阶→幽冥、5阶及以上→天机），
+// 仅叙事点明出处的两只幽冥妖兽（mon_nether_wolf、mon_nether_bone_dragon）
+// 例外留在幽冥古墟。奇遇池与刷怪列表只放已开放地界的内容。
 export const REGION_REALM_GATES: Record<string, { minTier: number; minRealm: string }> = {
   "青岚山脉": { minTier: 1, minRealm: "炼气期" },
   "太古剑冢": { minTier: 2, minRealm: "筑基期" },
@@ -3588,7 +3592,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "寒潭幽雾现丹炉",
-    region: "云梦泽畔",
+    region: "青岚山脉",
     narrative:
       "泽畔芦苇深处飘来淡淡药香。拨开水雾，只见一座前人遗落的破损青铜药鼎半沉在寒潭浅滩中，炉灰尚存余温。",
     choices: [
@@ -3631,7 +3635,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "古墟陨铁遇游方客",
-    region: "幽冥古墟",
+    region: "青岚山脉",
     narrative:
       "残月之下，一名披着蓑衣的游方炼器师正守着一堆暗淡篝火，面前摆着几块泛着星辉的奇异矿石。",
     choices: [
@@ -3718,7 +3722,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "仙坊夜摊淘古匣",
-    region: "天机仙坊",
+    region: "青岚山脉",
     narrative:
       "天机仙坊子时鬼市灯影摇曳，一名斗笠老摊主面前摆着一尊布满铜绿的残匣，隐隐有微弱阵法波动。",
     choices: [
@@ -3760,7 +3764,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "古剑冢残阵试锋",
-    region: "太古剑冢",
+    region: "青岚山脉",
     narrative:
       "百丈剑崖之下插满断剑，风过时发出铮铮清鸣。崖底一道半残的试剑阵法忽然亮起微光。",
     choices: [
@@ -3847,7 +3851,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "残破洞府",
-    region: "太古剑冢",
+    region: "青岚山脉",
     narrative:
       "剑冢外围一处坍塌洞府半掩于藤蔓之下，洞口石碑依稀可辨“丹阳”二字，似是前人坐化之所。",
     choices: [
@@ -3889,7 +3893,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "高人指点",
-    region: "天机仙坊",
+    region: "青岚山脉",
     narrative:
       "仙坊茶肆角落，一位布衣老者正独自对弈。你驻足观棋半晌，老者忽然抬眼：“小友，观棋不语——但你眉间郁结，老夫倒是可以指点两句。”",
     choices: [
@@ -3974,7 +3978,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "枯井藏经",
-    region: "云梦泽畔",
+    region: "青岚山脉",
     narrative:
       "泽畔荒村口一口枯井，井壁上竟刻满蝇头小楷。凑近细读，原是某位散修留下的吐纳残篇。",
     choices: [
@@ -4059,7 +4063,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "月夜花开",
-    region: "云梦泽畔",
+    region: "青岚山脉",
     narrative:
       "月满中天，泽畔一株昙花于子时悄然绽放，花开一瞬，整片水泽都泛起银辉。传说此花百年一开，见者有缘。",
     once: true,
@@ -4102,7 +4106,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "药铺伙计的请求",
-    region: "天机仙坊",
+    region: "青岚山脉",
     narrative:
       "仙坊药铺伙计愁眉苦脸地拦住你：掌柜外出采药未归，铺中一味急用的凝露草断了货，愿出高价请人代采。",
     choices: [
@@ -4145,7 +4149,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   // —— 第 5 步新增：筑基段（minRealmIndex 10，SJ005/SJ020/SJ022/SJ030/SJ042/SJ047）——
   {
     title: "古修遗骸",
-    region: "幽冥古墟",
+    region: "太古剑冢",
     narrative:
       "古墟深处一具盘坐遗骸，身前插着一柄断剑，骸骨上犹有淡淡剑意未散。遗骸膝前一块玉简，似在等人来取。",
     minRealmIndex: 10,
@@ -4190,7 +4194,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "寒潭冰窟",
-    region: "云梦泽畔",
+    region: "太古剑冢",
     narrative:
       "寒潭底部忽现一座冰窟，窟中寒气凝成实质，隐约可见一株冰莲在寒气中摇曳。",
     minRealmIndex: 10,
@@ -4276,7 +4280,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "炼丹师的赌约",
-    region: "天机仙坊",
+    region: "太古剑冢",
     narrative:
       "仙坊丹阁前，一名年轻炼丹师正与人争执丹方真伪，见你路过，竟拉你作见证：赌一炉淬骨丹的成色。",
     minRealmIndex: 10,
@@ -4319,7 +4323,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "演武切磋",
-    region: "青岚山脉",
+    region: "太古剑冢",
     narrative:
       "山道凉亭中，几名散修正以木剑切磋，见你背剑而来，领头者抱拳相邀：“道友，可愿下场过两招？”",
     minRealmIndex: 10,
@@ -4362,7 +4366,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "捡漏摊位",
-    region: "天机仙坊",
+    region: "太古剑冢",
     narrative:
       "鬼市角落一处旧摊，摊主打着哈欠，摊上杂物中一枚锈剑穗隐隐透出灵光，似是被人当作凡物贱卖。",
     minRealmIndex: 10,
@@ -4406,7 +4410,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   // —— 第 5 步新增：金丹段（minRealmIndex 20，SJ006/SJ010/SJ032/SJ058）——
   {
     title: "星陨碎片",
-    region: "太古剑冢",
+    region: "云梦泽畔",
     narrative:
       "夜空忽有星火坠入剑冢，落地处青烟袅袅，一块拳头大的星陨碎片嵌在焦土之中，入手温热，星辉流转。",
     minRealmIndex: 20,
@@ -4451,7 +4455,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "雷击木心",
-    region: "天机仙坊",
+    region: "云梦泽畔",
     narrative:
       "仙坊雷击木摊前，一截焦黑木心兀自跳动着细微电弧。摊主言道：此木历九次雷击不死，木心已生雷纹。",
     minRealmIndex: 20,
@@ -4494,7 +4498,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "魔女的交易",
-    region: "幽冥古墟",
+    region: "云梦泽畔",
     narrative:
       "古墟雾中走来一名红衣女子，笑意盈盈拦住去路：“道友，我有一味九叶幽莲，换你三滴心头精血，可好？”",
     minRealmIndex: 20,
@@ -4582,7 +4586,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   // —— 第 5 步新增：元婴段（minRealmIndex 24，SJ007/SJ026/SJ060）——
   {
     title: "龙涎香凝",
-    region: "云梦泽畔",
+    region: "幽冥古墟",
     narrative:
       "深泽之下忽有异香升腾，水面凝出一层金色龙涎香。传闻此香乃真龙吐息所化，燃之可壮神魂。",
     minRealmIndex: 24,
@@ -4626,7 +4630,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "古碑残字",
-    region: "太古剑冢",
+    region: "幽冥古墟",
     narrative:
       "剑冢最深处立着半截无字古碑，碑面斑驳，唯余三字依稀可辨：“剑归一”。字迹中剑意如渊。",
     minRealmIndex: 24,
@@ -4758,7 +4762,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "天马临空",
-    region: "青岚山脉",
+    region: "天机仙坊",
     narrative:
       "云海裂开一线金光，四翼天马踏云而来，鬃毛如雪，蹄下生风。它绕你三匝，似在择主。",
     minRealmIndex: 28,
@@ -4803,7 +4807,7 @@ export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   },
   {
     title: "仙府傀儡",
-    region: "太古剑冢",
+    region: "天机仙坊",
     narrative:
       "上古仙府禁制松动，正殿石傀儡缓缓睁眼，声如洪钟：“接我三招，殿中之物任取一件。”",
     minRealmIndex: 28,
