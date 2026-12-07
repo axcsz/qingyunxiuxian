@@ -1,0 +1,108 @@
+import { COMPANIONS_CATALOG, REALM_STAGES } from "../data/cultivationData";
+import { CAVE_ARRAY_MAX_LEVEL, MAX_ALCHEMY_LEVEL } from "./gameCalculations";
+import { CompanionDef, CompanionRelation, PlayerState } from "../types/game";
+
+// 从旧存档/云端存档恢复时补齐缺失字段、钳制境界下标、补默认道友档案。
+// 由 App.tsx 逐字抽出，行为不变。
+export function migrateState(parsed: PlayerState): PlayerState {
+  const existingProfiles = parsed.companionProfiles ?? {};
+  const migratedProfiles: Record<string, CompanionDef> = {};
+  const migratedCompanions: Record<string, CompanionRelation> = {};
+
+  for (const [id, profile] of Object.entries(existingProfiles)) {
+    const cat = COMPANIONS_CATALOG.find((c) => c.id === id);
+    migratedProfiles[id] = cat
+      ? {
+          ...cat,
+          ...profile,
+          raceLabel: profile.raceLabel || cat.raceLabel,
+          pathLabel: profile.pathLabel || cat.pathLabel,
+        }
+      : profile;
+  }
+
+  for (const [id, rel] of Object.entries(parsed.companions ?? {})) {
+    migratedCompanions[id] = {
+      ...rel,
+      realmIndex: Math.min(REALM_STAGES.length - 1, Math.max(0, rel.realmIndex ?? 0)),
+    };
+    if (!migratedProfiles[id]) {
+      const cat = COMPANIONS_CATALOG.find((c) => c.id === id);
+      if (cat) migratedProfiles[id] = cat;
+    }
+  }
+
+  if (Object.keys(migratedProfiles).length === 0) {
+    migratedProfiles.su_qinxin = COMPANIONS_CATALOG[0];
+    migratedProfiles.shen_mochen = COMPANIONS_CATALOG[1];
+    migratedProfiles.murong_wanqing = COMPANIONS_CATALOG[2];
+    migratedProfiles.gu_xinghe = COMPANIONS_CATALOG[4];
+    if (!migratedCompanions.su_qinxin) {
+      migratedCompanions.su_qinxin = {
+        companionId: "su_qinxin",
+        affinity: 25,
+        realmIndex: 0,
+        isDaoPartner: false,
+        lastMood: "清雅",
+        history: [],
+      };
+    }
+  }
+
+  // 第 6 步：旧档兼容——(1) 打坐与挂机互斥：双开的旧档以挂机为准，吐纳改为暂停；
+  // (2) 修为钳制到新曲线当前阶需求 ×1.25：旧档修为若超过新上限（只可能来自手工篡改，
+  // 正常游玩旧档修为 ≤ 旧需求 ×1.25 ≪ 新需求）按下限收敛，不让老档溢出或卡死突破。
+  const clampedRealmIndex = Math.min(
+    REALM_STAGES.length - 1,
+    Math.max(0, parsed.realmIndex ?? 0)
+  );
+  const cultivationCap = (REALM_STAGES[clampedRealmIndex]?.requiredCultivation ?? 0) * 1.25;
+
+  return {
+    ...parsed,
+    race: parsed.race ?? "human",
+    cultivationPath: parsed.cultivationPath ?? "sword",
+    realmIndex: clampedRealmIndex,
+    cultivation: Math.min(Math.max(0, parsed.cultivation ?? 0), cultivationCap),
+    isMeditating: (parsed.isMeditating ?? true) && !Boolean(parsed.autoHunt),
+    // 第 7 步：洞府阵法上限 50 阶、丹道上限 30 级，旧档超限向下钳制（加成/成率本身亦有上限兜底）。
+    caveArrayLevel: Math.min(CAVE_ARRAY_MAX_LEVEL, Math.max(1, parsed.caveArrayLevel ?? 1)),
+    alchemyLevel: Math.min(MAX_ALCHEMY_LEVEL, Math.max(1, parsed.alchemyLevel ?? 1)),
+    autoHunt: Boolean(parsed.autoHunt),
+    selectedMonsterId: parsed.selectedMonsterId || "mon_wolf",
+    companionProfiles: migratedProfiles,
+    companions: migratedCompanions,
+    treasures: parsed.treasures ?? {
+      tr_jade_bell: { treasureId: "tr_jade_bell", level: 1, equipped: true },
+    },
+    gear: parsed.gear ?? {
+      gear_linen_robe: { gearId: "gear_linen_robe", level: 1, equipped: true },
+    },
+    pets: parsed.pets ?? {
+      pet_ink_fox: { petId: "pet_ink_fox", level: 1, exp: 0, active: true },
+    },
+    towerFloor: Math.max(0, parsed.towerFloor ?? 0),
+    lastTowerSweepAt: parsed.lastTowerSweepAt ?? 0,
+    trialFloors: {
+      demon_tower: parsed.trialFloors?.demon_tower ?? Math.max(0, parsed.towerFloor ?? 0),
+      thunder_abyss: parsed.trialFloors?.thunder_abyss ?? 0,
+      illusion_realm: parsed.trialFloors?.illusion_realm ?? 0,
+    },
+    lastTrialSweepAt: parsed.lastTrialSweepAt ?? {
+      demon_tower: parsed.lastTowerSweepAt ?? 0,
+    },
+    lastSecretRealmAt: parsed.lastSecretRealmAt ?? 0,
+    secretRealmClears: parsed.secretRealmClears ?? {},
+    lastGatherAt: parsed.lastGatherAt ?? 0,
+    ancientRuins: parsed.ancientRuins ?? {},
+    lastRuinAt: parsed.lastRuinAt ?? 0,
+    meridians: parsed.meridians ?? {},
+    activeFortune: parsed.activeFortune ?? null,
+    lastDivinationAt: parsed.lastDivinationAt ?? 0,
+    lastEncounterAt: parsed.lastEncounterAt ?? 0,
+    seenEncounters: parsed.seenEncounters ?? [],
+    mainStoryClaimed: parsed.mainStoryClaimed ?? [],
+    mainStoryEnding: parsed.mainStoryEnding,
+    mainStoryCompleted: parsed.mainStoryCompleted ?? false,
+  };
+}
