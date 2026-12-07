@@ -53,17 +53,19 @@ jobs:
         run: npx --yes wrangler@4 deploy
 
       - name: Sync optional Gemini API secret
-        if: ${{ secrets.GEMINI_API_KEY != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: printf "%s" "$GEMINI_API_KEY" | npx --yes wrangler@4 secret put GEMINI_API_KEY
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "skip: GEMINI_API_KEY not set"; exit 0; fi
+          printf "%s" "$GEMINI_API_KEY" | npx --yes wrangler@4 secret put GEMINI_API_KEY
 
       - name: Sync optional save signing secret
-        if: ${{ secrets.SAVE_SIGNING_SECRET != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SAVE_SIGNING_SECRET: ${{ secrets.SAVE_SIGNING_SECRET }}
-        run: printf "%s" "$SAVE_SIGNING_SECRET" | npx --yes wrangler@4 secret put SAVE_SIGNING_SECRET
+        run: |
+          if [ -z "$SAVE_SIGNING_SECRET" ]; then echo "skip: SAVE_SIGNING_SECRET not set"; exit 0; fi
+          printf "%s" "$SAVE_SIGNING_SECRET" | npx --yes wrangler@4 secret put SAVE_SIGNING_SECRET
