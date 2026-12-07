@@ -150,7 +150,7 @@ className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px
 <div className="space-y-3">
 <h3 className="text-sm font-semibold">洗髓池 · 重抽灵根</h3>
 <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-当前灵根：。若觉资质平庸，可耗费{" "}
+当前灵根：{state.spiritRoot.rarity} · {state.spiritRoot.name}（聚气 <span className="font-num">{state.spiritRoot.qiMultiplier}x</span>、渡劫 <span className="font-num">+{state.spiritRoot.tribulationBonus}</span>、悟性 <span className="font-num">+{state.spiritRoot.insightBonus}</span>）。若觉资质平庸，可耗费{" "}
 <span className="font-num">260</span> 灵石入洗髓池重塑灵根命格；亦或兵解重修、重塑道体。
 </p>
 <button
