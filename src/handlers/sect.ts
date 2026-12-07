@@ -2,6 +2,7 @@
 // 由 App.tsx 逐字抽出，仅把 gameState/derived/setGameState/setLastBattle 改走 ctx；数值与文案未动。
 import {
   ITEMS_CATALOG,
+  REALM_STAGES,
   SECT_CATALOG,
   SECT_RANKS,
 } from "../data/cultivationData";
@@ -45,7 +46,11 @@ export const handleLeaveSect = (ctx: HandlerCtx, ) => {
 };
 
 export const handleSectTask = (ctx: HandlerCtx, ): string => {
-  const contribGain = 35 + ctx.state.sectRankIndex * 15;
+  // 表格假设灵石与贡献 1:1，但功法价是表格原价（80–500,000），固定 35–95/次
+  // 需数千次任务才能换顶阶功法。改为按境界档位平方缩放：同境界功法约需
+  // 数十至两百次任务（化神 rank4：95×25=2375/次，诛仙剑诀 500,000 约 211 次）。
+  const tier = (REALM_STAGES[ctx.state.realmIndex] ?? REALM_STAGES[0]).tier;
+  const contribGain = (35 + ctx.state.sectRankIndex * 15) * tier * tier;
   const stoneGain = 25 + ctx.state.sectRankIndex * 12;
   const sectHerbPool = ["herb_dewgrass", "herb_blood_ginseng", "herb_purple_flower", "herb_azure_vine"];
   const bonusHerbId =
