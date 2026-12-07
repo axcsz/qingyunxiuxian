@@ -1,21 +1,15 @@
 import React from "react";
 import { ARTIFACT_TIER_NAMES } from "../data/cultivationData";
-import { PlayerState, ThemeMode } from "../types/game";
+import { PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
-import { ChevronDown, ChevronUp, Moon, Sun, UserCheck, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 interface DaoBodySidebarProps {
   state: PlayerState;
   derived: DerivedStats;
   progressPct: number;
-  theme: ThemeMode;
-  soundEnabled: boolean;
   mobileStatsExpanded: boolean;
-  username: string;
   onToggleMobileStats: () => void;
-  onToggleTheme: () => void;
-  onToggleSound: () => void;
-  onOpenSettings: () => void;
   onOpenTribulation: () => void;
 }
 
@@ -24,14 +18,8 @@ export const DaoBodySidebar: React.FC<DaoBodySidebarProps> = ({
   state,
   derived,
   progressPct,
-  theme,
-  soundEnabled,
   mobileStatsExpanded,
-  username,
   onToggleMobileStats,
-  onToggleTheme,
-  onToggleSound,
-  onOpenSettings,
   onOpenTribulation,
 }) => {
   return (
@@ -222,66 +210,6 @@ export const DaoBodySidebar: React.FC<DaoBodySidebarProps> = ({
                   </div>
                 )}
               </dl>
-
-              {/* Workspace Toolbar: Theme & Sound */}
-              <div className="pt-3 border-t border-stone-900/10 dark:border-stone-100/10 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={onToggleTheme}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] text-xs border border-stone-900/15 dark:border-stone-100/15 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 transition-colors whitespace-nowrap"
-                >
-                  {theme === "light" ? (
-                    <>
-                      <Moon className="w-3.5 h-3.5" />
-                      玄墨夜色
-                    </>
-                  ) : (
-                    <>
-                      <Sun className="w-3.5 h-3.5" />
-                      素笺宣纸
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onToggleSound}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] text-xs border border-stone-900/15 dark:border-stone-100/15 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 transition-colors whitespace-nowrap"
-                >
-                  {soundEnabled ? (
-                    <>
-                      <Volume2 className="w-3.5 h-3.5" />
-                      雅音开
-                    </>
-                  ) : (
-                    <>
-                      <VolumeX className="w-3.5 h-3.5" />
-                      静音
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Compact Account & Auto-Sync Strip */}
-              <div className="pt-3 border-t border-stone-900/10 dark:border-stone-100/10 flex items-center justify-between gap-2">
-                <div className="min-w-0 text-xs text-stone-600 dark:text-stone-400 truncate">
-                  <span className="inline-flex items-center gap-1.5 text-[#2D5A4C] dark:text-[#6EC2A3] font-medium">
-                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{username}</span>
-                    <span className="text-[11px] font-normal text-stone-500 dark:text-stone-400">
-                      · 自动同步
-                    </span>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-[11px] border border-stone-900/15 dark:border-stone-100/15 rounded-sm hover:bg-stone-900/5 dark:hover:bg-stone-100/5 whitespace-nowrap shrink-0"
-                >
-                  <UserCheck className="w-3 h-3" />
-                  账号管理
-                </button>
-              </div>
             </div>
           </div>
         </aside>

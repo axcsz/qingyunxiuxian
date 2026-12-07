@@ -340,14 +340,8 @@ export default function App() {
           state={gameState}
           derived={derived}
           progressPct={progressPct}
-          theme={theme}
-          soundEnabled={soundEnabled}
           mobileStatsExpanded={mobileStatsExpanded}
-          username={accountSession.username}
           onToggleMobileStats={() => setMobileStatsExpanded((v) => !v)}
-          onToggleTheme={toggleTheme}
-          onToggleSound={() => setSoundEnabled((s) => !s)}
-          onOpenSettings={() => setActiveTab("settings")}
           onOpenTribulation={() => setShowTribulation(true)}
         />
 
@@ -423,6 +417,10 @@ export default function App() {
               state={gameState}
               session={accountSession}
               sessionNotice={sessionNotice}
+              theme={theme}
+              soundEnabled={soundEnabled}
+              onToggleTheme={toggleTheme}
+              onToggleSound={() => setSoundEnabled((s) => !s)}
               onRerollSpiritRoot={handleRerollSpiritRoot}
               onSwitchPath={handleSwitchPath}
               onResetGame={handleResetGame}
