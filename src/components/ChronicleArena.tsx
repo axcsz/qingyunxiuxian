@@ -16,9 +16,11 @@ import {
   Landmark,
   Layers,
   Mountain,
+  Swords,
   Wind,
 } from "lucide-react";
 import { ArenaExplore } from "./arena/ArenaExplore";
+import { ArenaHunt } from "./arena/ArenaHunt";
 import { ArenaMeridians } from "./arena/ArenaMeridians";
 import { ArenaRuins } from "./arena/ArenaRuins";
 import { ArenaSecretRealms } from "./arena/ArenaSecretRealms";
@@ -70,7 +72,7 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
   onDivineFortune,
 }) => {
   const [subMode, setSubMode] = useState<
-    "explore" | "secret_realm" | "ruins" | "trials" | "meridian"
+    "explore" | "hunt" | "secret_realm" | "ruins" | "trials" | "meridian"
   >("explore");
   const [notice, setNotice] = useState<string | null>(null);
   const [showRealmAtlas, setShowRealmAtlas] = useState(false);
@@ -99,6 +101,22 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
           >
             <Compass className="w-3.5 h-3.5" />
             山野历练
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubMode("hunt");
+              setNotice(null);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
+              subMode === "hunt"
+                ? "bg-[#FAF7F0] dark:bg-[#111214] text-stone-900 dark:text-stone-100 shadow-xs"
+                : "text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+            }`}
+          >
+            <Swords className="w-3.5 h-3.5" />
+            山野刷怪
           </button>
 
           <button
@@ -201,11 +219,7 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
         <ArenaExplore
           state={state}
           derived={derived}
-          lastBattle={lastBattle}
           onChangeRegion={onChangeRegion}
-          onSelectMonster={onSelectMonster}
-          onFightMonster={onFightMonster}
-          onToggleAutoHunt={onToggleAutoHunt}
           onResolveEncounter={onResolveEncounter}
           onClaimMainStory={onClaimMainStory}
           onManualMeditate={onManualMeditate}
@@ -213,6 +227,17 @@ export const ChronicleArena: React.FC<ChronicleArenaProps> = ({
           onDivineFortune={onDivineFortune}
           onNotice={setNotice}
           onOpenRealmAtlas={() => setShowRealmAtlas(true)}
+        />
+      )}
+
+      {subMode === "hunt" && (
+        <ArenaHunt
+          state={state}
+          derived={derived}
+          lastBattle={lastBattle}
+          onSelectMonster={onSelectMonster}
+          onFightMonster={onFightMonster}
+          onToggleAutoHunt={onToggleAutoHunt}
         />
       )}
 

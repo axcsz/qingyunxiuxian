@@ -2,35 +2,22 @@ import React, { useEffect, useState } from "react";
 import {
   LOCAL_ENCOUNTERS,
   MAIN_STORY_NODES,
-  MONSTERS_CATALOG,
   REGION_REALM_GATES,
   REGIONS,
 } from "../../data/cultivationData";
 import {
   ActiveEncounter,
-  BattleReport,
   EncounterChoice,
   MainStoryNode,
   PlayerState,
 } from "../../types/game";
 import type { DerivedStats } from "../../utils/gameCalculations";
-import {
-  Compass,
-  Lock,
-  Pause,
-  Play,
-  Sparkles,
-  Swords,
-} from "lucide-react";
+import { Compass, Lock, Sparkles } from "lucide-react";
 
 interface ArenaExploreProps {
   state: PlayerState;
   derived: DerivedStats;
-  lastBattle: BattleReport | null;
   onChangeRegion: (region: string) => void;
-  onSelectMonster: (monsterId: string) => void;
-  onFightMonster: (monsterId: string) => void;
-  onToggleAutoHunt: () => void;
   onResolveEncounter: (encounter: ActiveEncounter, choice: EncounterChoice) => string;
   onClaimMainStory: (nodeId: string, choiceId?: string) => string;
   onManualMeditate: () => void;
@@ -43,11 +30,7 @@ interface ArenaExploreProps {
 export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   state,
   derived,
-  lastBattle,
   onChangeRegion,
-  onSelectMonster,
-  onFightMonster,
-  onToggleAutoHunt,
   onResolveEncounter,
   onClaimMainStory,
   onManualMeditate,
@@ -57,9 +40,6 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   onOpenRealmAtlas,
 }) => {
   const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
-
-  const selectedMonster =
-    MONSTERS_CATALOG.find((m) => m.id === state.selectedMonsterId) ?? MONSTERS_CATALOG[0];
 
   // 第 5 步：奇遇 90 秒冷却（复用占卜 lastDivinationAt 的同款时间戳机制，
   // 结算时由 handleResolveEncounter 写入 state.lastEncounterAt）。
@@ -368,123 +348,6 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
         </div>
       </div>
 
-      {/* Monster Hunting */}
-      <div className="bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-900/10 dark:border-stone-100/10 pb-4">
-          <div>
-            <h3 className="text-base font-semibold">山野刷怪 · 斩妖夺宝</h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              讨伐各境妖兽可稳定获取修为、灵石、妖兽内丹、稀有灵材与灵宠幼崽。
-              开启自动刷怪后将暂停吐纳，打坐与挂机不可同时进行。
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleAutoHunt}
-            className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              state.autoHunt
-                ? "bg-[#2D5A4C] dark:bg-[#4D8C75] text-stone-50"
-                : "border border-stone-900/20 dark:border-stone-100/20 hover:bg-stone-900/5 dark:hover:bg-stone-100/5"
-            }`}
-          >
-            {state.autoHunt ? (
-              <>
-                <Pause className="w-3.5 h-3.5" />
-                <span>
-                  挂机刷怪中 (<span className="font-num">4</span>秒/轮)
-                </span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5" />
-                开启自动刷怪
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {MONSTERS_CATALOG.map((mon) => {
-            const selected = mon.id === selectedMonster.id;
-            const matchesTier = mon.recommendedTier === derived.currentRealm.tier;
-            return (
-              <button
-                key={mon.id}
-                type="button"
-                onClick={() => onSelectMonster(mon.id)}
-                className={`text-left p-3.5 rounded-md border transition-colors ${
-                  selected
-                    ? "bg-[#EFEAE0] dark:bg-[#111214] border-[#A32C24] dark:border-[#C84B3C]"
-                    : "border-stone-900/10 dark:border-stone-100/10 hover:bg-stone-900/5 dark:hover:bg-stone-100/5"
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                  <span>
-                    {mon.realmLabel}
-                    {matchesTier ? " · 契合当前" : ""}
-                  </span>
-                  <span className="font-num">血 {mon.hp}</span>
-                </div>
-                <div className="text-sm font-semibold mt-0.5">{mon.name}</div>
-                <div className="text-[11px] text-[#2D5A4C] dark:text-[#6EC2A3] mt-1">
-                  <span className="font-num">+{mon.cultivationReward}</span>修为 ·{" "}
-                  <span className="font-num">+{mon.stoneReward}</span>灵石
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="pt-4 border-t border-stone-900/10 dark:border-stone-100/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-xs text-stone-500 dark:text-stone-400">
-              出没地界：{selectedMonster.region} · 攻{" "}
-              <span className="font-num">{selectedMonster.attack}</span> · 防{" "}
-              <span className="font-num">{selectedMonster.defense}</span>
-            </div>
-            <p className="text-xs text-stone-700 dark:text-stone-300">
-              {selectedMonster.description}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onFightMonster(selectedMonster.id)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[42px] text-xs font-medium bg-stone-900 dark:bg-stone-100 text-stone-50 dark:text-stone-900 rounded-md hover:opacity-90 whitespace-nowrap shrink-0"
-          >
-            <Swords className="w-3.5 h-3.5" />
-            立即讨伐
-          </button>
-        </div>
-
-        {lastBattle && (
-          <div className="pt-4 border-t border-stone-900/10 dark:border-stone-100/10 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span
-                className={`font-semibold ${
-                  lastBattle.victory
-                    ? "text-[#2D5A4C] dark:text-[#6EC2A3]"
-                    : "text-[#A32C24] dark:text-[#E06C5E]"
-                }`}
-              >
-                {lastBattle.victory
-                  ? `斩杀【${lastBattle.monsterName}】大胜而归`
-                  : `不敌【${lastBattle.monsterName}】遁走调息`}
-              </span>
-              <span className="text-stone-600 dark:text-stone-400">
-                修为 <span className="font-num">+{lastBattle.cultivationGained}</span> · 灵石{" "}
-                <span className="font-num">+{lastBattle.stonesGained}</span>
-                {lastBattle.drops.length > 0 ? ` · 掉落：${lastBattle.drops.join("、")}` : ""}
-              </span>
-            </div>
-            <div className="max-h-32 overflow-y-auto ink-scroll space-y-1 text-xs text-stone-600 dark:text-stone-400">
-              {lastBattle.rounds.map((line, idx) => (
-                <p key={idx}>{line}</p>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
