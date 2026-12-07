@@ -5,6 +5,11 @@
 > 执行日期：2026-12-07。按评审结论 P0→P1 顺序开发，用户指令“按照你的思路来，不用逐步问我”。
 > 原 zip 保留在 `~/workspace/user/files/-_-.zip`，未动。所有改动在 `~/workspace/moyuan-xiantu/` 工作副本。
 
+## 部署修复（2026-12-07，部署后）
+
+- GitHub Actions 首次部署失败：`npm ci` 报 ERESOLVE，vite@8.4.1 要求 peerOptional esbuild `^0.27.0 || ^0.28.0`，项目锁定 esbuild 0.25.12。修复：esbuild `^0.25.0` → `^0.28.0`（锁文件同步到 0.28.2），本地严格 `npm ci`（129 包）+ `tsc` + `npm run build` + 测试 56/56 全过。
+- 同日另一次部署失败：deploy.yml 第 56/64 行 `if: ${{ secrets.XXX != '' }}`，GitHub 不允许在 if 条件里用 secrets，工作流文件无效（Startup failure）。修复：去掉 if，改成步骤内判断 secret 为空则跳过。
+
 ## 最终验证（2026-12-07 整合复核，全部通过）
 
 | 验证 | 结果 |
