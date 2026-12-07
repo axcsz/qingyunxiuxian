@@ -5,6 +5,11 @@
 > 执行日期：2026-12-07。按评审结论 P0→P1 顺序开发，用户指令“按照你的思路来，不用逐步问我”。
 > 原 zip 保留在 `~/workspace/user/files/-_-.zip`，未动。所有改动在 `~/workspace/moyuan-xiantu/` 工作副本。
 
+## 丹药显示：1–9 品 + 品质（2026-12-07）
+
+- 按最初设计口径，丹药在储物袋、丹方、坊市里显示“品阶·品质”（如“3品·中品”），不再显示凡品/灵品。品阶由 rarity 映射（凡品=1 … 仙品=6），品质默认中品（表格口径，表格丹药全部为中品）。新增 `src/utils/pillGrade.ts`（`pillGradeLabel` / `itemGradeLabel`），仅作显示，不动任何数值；日后炼丹出品质时，给 GameItem 加 quality 字段即可。
+- 验证：`tsc`、build、测试 56/56、内容校验 2874 项 0 失败、平衡模拟 PASS（混合 B 868.2h 不变）。
+
 ## 表格导入：法宝 / 妖兽 / 宗门地名 / 随机事件 / 主线（2026-12-07）
 
 来源：`~/workspace/your_files/dan-yao-gong-fa-shu-zhi-biao/dan-yao-gong-fa-shu-zhi-biao.xlsx`（11 张表版）。只做五张表的数据导入，不动丹药功法、地界门槛、登录态、README、部署配置。旧档兼容：无 ID 改名或删除，全部新增；`migrateState` 无需改动（主线新节点按 order 串联，旧档未领取的按顺序出现）。

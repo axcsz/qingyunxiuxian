@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ITEMS_CATALOG } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
+import { itemGradeLabel } from "../utils/pillGrade";
 
 interface BagPanelProps {
   state: PlayerState;
@@ -48,7 +49,7 @@ export const BagPanel: React.FC<BagPanelProps> = ({
               >
                 <div className="space-y-1">
                   <div className="text-xs text-stone-500 dark:text-stone-400">
-                    {item.rarity} · 数量 <span className="font-num">{count}</span>
+                    {itemGradeLabel(item)} · 数量 <span className="font-num">{count}</span>
                   </div>
                   <div className="text-sm font-semibold">{item.name}</div>
                   <p className="text-xs text-stone-600 dark:text-stone-400">{item.effectText}</p>
