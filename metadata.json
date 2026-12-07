@@ -1,0 +1,6 @@
+{
+  "name": "青云问道录 · 水墨文字修仙录",
+  "description": "融合放置挂机、灵根抽卡、境界渡劫、炼丹炼器、灵宝灵宠、宗门道友与秘境刷怪的水墨宣纸风文字修仙游戏。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
