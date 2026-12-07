@@ -24,6 +24,39 @@ import {
 import { inkAudio } from "../utils/sound";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+// 登录态持久化：此前 token 只存 React 内存，刷新页面即丢失、被迫重新登录。
+// 现存 localStorage，刷新后恢复并向服务端校验（/api/account/save）；
+// 显式登出/过期时清除。token 为 64 位随机值、24h 有效，与存档签名同属本地保管。
+const STORED_SESSION_KEY = "qingyun_wendao_lu_session_v1";
+
+function readStoredSession(): AccountSession | null {
+  try {
+    const raw = window.localStorage.getItem(STORED_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AccountSession>;
+    if (typeof parsed.username !== "string" || typeof parsed.token !== "string") return null;
+    if (!/^[a-f0-9]{64}$/.test(parsed.token)) return null;
+    if (parsed.expiresAt && Date.now() >= parsed.expiresAt) return null;
+    return {
+      username: parsed.username,
+      token: parsed.token,
+      lastSyncedAt: typeof parsed.lastSyncedAt === "number" ? parsed.lastSyncedAt : null,
+      expiresAt: parsed.expiresAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(session: AccountSession | null): void {
+  try {
+    if (!session) window.localStorage.removeItem(STORED_SESSION_KEY);
+    else window.localStorage.setItem(STORED_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // 存储不可用时登录态仅保留在内存中（刷新仍需重新登录）
+  }
+}
 export const LIFESPAN_YEARS_PER_SECOND = 1 / 60; // 60 seconds of game time = 1 cultivation year（改前 1/15：开局 16 岁、寿 120 年时 26 分钟必死）
 
 export interface UseGameStateOptions {
@@ -42,7 +75,8 @@ export function useGameState(opts: UseGameStateOptions) {
   optsRef.current = opts;
 
 const [gameState, setGameState] = useState<PlayerState | null>(null);
-const [accountSession, setAccountSession] = useState<AccountSession | null>(null);
+const [accountSession, setAccountSession] = useState<AccountSession | null>(() => readStoredSession());
+const [isRestoringSession, setIsRestoringSession] = useState<boolean>(() => readStoredSession() !== null);
 const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
 const [lastBattle, setLastBattle] = useState<BattleReport | null>(null);
@@ -161,6 +195,61 @@ const handleAuthSuccess = (
     ? `账号【${nextSession.username}】注册成功！请塑造你的修仙道体。`
     : `登录成功！该账号尚无角色档案，请创建新道号。`;
 };
+
+// 登录态随 accountSession 变化持久化（登录成功、同步刷新过期时间、登出/过期清除）。
+useEffect(() => {
+  storeSession(accountSession);
+}, [accountSession]);
+
+// 刷新后恢复：校验服务端登录态并拉取云端角色；失败（401）则清除并提示重新登录。
+useEffect(() => {
+  const stored = accountSessionRef.current;
+  if (!stored) {
+    setIsRestoringSession(false);
+    return;
+  }
+  let cancelled = false;
+  (async () => {
+    try {
+      const resp = await fetch("/api/account/save", {
+        headers: { Authorization: `Bearer ${stored.token}` },
+      });
+      if (cancelled) return;
+      if (resp.status === 401) {
+        forceExpireLogout("登录态已过期，请重新登录。");
+        return;
+      }
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        updatedAt?: number;
+        expiresAt?: number;
+        state?: PlayerState | null;
+        signature?: string | null;
+      };
+      storeSaveSignature(data.signature ?? null);
+      setAccountSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              lastSyncedAt: data.updatedAt ?? prev.lastSyncedAt,
+              expiresAt: data.expiresAt ?? prev.expiresAt,
+            }
+          : prev
+      );
+      if (data.state) {
+        setGameState(migrateState(data.state));
+        optsRef.current.onCharacterLoaded();
+      }
+    } catch {
+      // 离线或网络异常：保留登录态，下次同步再试
+    } finally {
+      if (!cancelled) setIsRestoringSession(false);
+    }
+  })();
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
 // Track user activity to slide 1-day expiration while active & expire after 1 day of inactivity
 useEffect(() => {
@@ -398,6 +487,7 @@ const handleBeginJourney = (
     setGameState,
     derived,
     accountSession,
+    isRestoringSession,
     sessionNotice,
     lastBattle,
     setLastBattle,

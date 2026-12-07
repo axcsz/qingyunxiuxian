@@ -119,6 +119,7 @@ export default function App() {
     setGameState,
     derived,
     accountSession,
+    isRestoringSession,
     sessionNotice,
     lastBattle,
     setLastBattle,
@@ -173,6 +174,16 @@ export default function App() {
         onAuthSuccess={handleAuthSuccess}
         onLogout={handleLogoutAccount}
       />
+    );
+  }
+
+  // 刷新后恢复登录态与云端角色时，先显示等待页，避免闪过开局创建界面。
+  if (isRestoringSession) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-4">
+        <span className="font-calligraphy text-2xl tracking-wider">青云问道录</span>
+        <span className="text-xs text-stone-500 dark:text-stone-400">正在恢复仙途…</span>
+      </div>
     );
   }
 
