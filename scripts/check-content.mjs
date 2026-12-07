@@ -79,13 +79,16 @@ check(mons.length === 84, "怪物总数 84 只", `实得 ${mons.length}`);
 
 // 第 1 步改后数值（simulation-report.md §7.3）：2000h 难度版，7 只旧怪血×1.2/攻×1.15（修为/灵石/防御不动）
 const OLD_MONSTERS = {
-  mon_wolf: [114, 16, 4, 60, 25],
-  mon_serpent: [252, 30, 11, 120, 50],
-  mon_sword_puppet: [696, 71, 28, 260, 120],
-  mon_ghost_general: [1980, 190, 75, 480, 260],
-  mon_thunder_flood_dragon: [5520, 483, 190, 700, 600],
-  mon_flame_demon_king: [26400, 2300, 820, 1100, 900],
-  mon_void_sovereign: [168000, 13800, 6000, 2200, 1500],
+  // 2026-12-08 数值重排后（用户令：同档内血/攻/防按 初期→中期→后期→大圆满 单调；
+  // 2000h 的血×1.2/攻×1.15 旧值已由重排取代，档内数值集合不变，仅 13 处边界 +1
+  // 及岩甲穿山兽防御 18→17（12 回合裸攻击杀校验）。修为/灵石一律未动。
+  mon_wolf: [252, 23, 11, 60, 25],
+  mon_serpent: [312, 25, 14, 120, 50],
+  mon_sword_puppet: [960, 83, 55, 260, 120],
+  mon_ghost_general: [2400, 191, 95, 480, 260],
+  mon_thunder_flood_dragon: [5520, 357, 190, 700, 600],
+  mon_flame_demon_king: [26400, 2070, 640, 1100, 900],
+  mon_void_sovereign: [456000, 20700, 11000, 2200, 1500],
 };
 const REGIONS = ["青岚山脉", "太古剑冢", "云梦泽畔", "幽冥古墟", "天机仙坊"];
 const monIds = new Set();
@@ -121,7 +124,7 @@ for (const m of mons) {
     const got = [mhp, matk, mdef, cult, stone];
     check(
       JSON.stringify(got) === JSON.stringify(want),
-      `旧怪数值（2000h 难度：血×1.2/攻×1.15）: ${id}`,
+      `旧怪数值（2026-12-08 数值重排后）: ${id}`,
       `期望 ${want} 实得 ${got}`
     );
   }
@@ -150,11 +153,11 @@ for (let t = 1; t <= 10; t++) {
   check(tierCounts[t] === EXPECTED_TIER_COUNTS[t], `tier ${t} 怪物 ${EXPECTED_TIER_COUNTS[t]} 只`, `实得 ${tierCounts[t] ?? 0}`);
 }
 // 妖兽境界标签（2026-12-07）：每档内按（修为，血量，攻击）排出的实力顺位，阶段须单调不降；
-// 标签境界字须与档位对应；每档至少一只圆满，且修为最高的怪必须是圆满。
-// 注：不强制血量/攻击/修为三者同时单调——坦克型与脆皮型怪共存时三者无法同时单调
-// （如 tier1 水箭龟 血 180/修为 28 vs 毒瘴蟾 血 132/修为 30），故以修为为主的综合顺位为准；
+// 标签境界字须与档位对应；每档至少一只大圆满，且修为最高的怪必须是大圆满。
+// 注：2026-12-08 起血量/攻击/防御三项亦按阶段单调（数值已按顺位重排，见下条规则；
+// 坦克/脆皮的跨属性差异不再跨阶段存在）。
 // 顺位相同的怪（数值全等）按阶段降序排，避免同数值怪因录入顺序误报。
-const STAGE_ORDER = ["初阶", "中期", "后期", "圆满"];
+const STAGE_ORDER = ["初期", "中期", "后期", "大圆满"];
 const TIER_REALM_WORD = { 1: "炼气", 2: "筑基", 3: "金丹", 4: "元婴", 5: "化神", 6: "炼虚", 7: "合体", 8: "大乘", 9: "渡劫", 10: "真仙" };
 const stageIdxOf = (label) => STAGE_ORDER.findIndex((s) => label.includes(s));
 const monsByTier = {};
@@ -189,15 +192,44 @@ for (const [tierStr, list] of Object.entries(monsByTier)) {
     );
   }
   check(
-    ranked.some((m) => field(m, "realmLabel").includes("圆满")),
-    `tier ${tier} 至少一只圆满`,
+    ranked.some((m) => field(m, "realmLabel").includes("大圆满")),
+    `tier ${tier} 至少一只大圆满`,
     ""
   );
   check(
-    field(ranked[0], "realmLabel").includes("圆满"),
-    `tier ${tier} 修为最高的怪是圆满: ${field(ranked[0], "id")}`,
+    field(ranked[0], "realmLabel").includes("大圆满"),
+    `tier ${tier} 修为最高的怪是大圆满: ${field(ranked[0], "id")}`,
     field(ranked[0], "realmLabel")
   );
+}
+
+// 妖兽数值单调（2026-12-08，用户纠正：同档内按 初期 → 中期 → 后期 → 大圆满 从低到高）：
+// 档内按（阶段，修为奖励，血量，攻击）升序排实力顺位，血量/攻击/防御三项沿顺位单调不降，
+// 且跨阶段时严格高于低阶段。数值来源：同档内三项数值各自按顺位重排（档内数值集合不变，
+// 仅 13 处因阶段边界重值 +1）；修为奖励/灵石/掉落一律未动。
+for (const [tierStr, list] of Object.entries(monsByTier)) {
+  const tier = Number(tierStr);
+  const rankedByStat = [...list].sort(
+    (a, b) =>
+      stageIdxOf(field(a, "realmLabel")) - stageIdxOf(field(b, "realmLabel")) ||
+      field(a, "cultivationReward") - field(b, "cultivationReward") ||
+      field(a, "hp") - field(b, "hp") ||
+      field(a, "attack") - field(b, "attack")
+  );
+  for (const stat of ["hp", "attack", "defense"]) {
+    for (let i = 1; i < rankedByStat.length; i++) {
+      const prev = field(rankedByStat[i - 1], stat);
+      const cur = field(rankedByStat[i], stat);
+      const boundary =
+        stageIdxOf(field(rankedByStat[i], "realmLabel")) >
+        stageIdxOf(field(rankedByStat[i - 1], "realmLabel"));
+      check(
+        boundary ? cur > prev : cur >= prev,
+        `tier ${tier} ${stat} 随阶段单调${boundary ? "（跨阶段严格高于）" : ""}: ${field(rankedByStat[i - 1], "id")} ${prev} → ${field(rankedByStat[i], "id")} ${cur}`,
+        boundary ? "高阶段数值不高于低阶段" : "同阶段内数值倒挂"
+      );
+    }
+  }
 }
 // 第 8 步：12 只新怪奖励贴着同 tier 旧最优怪（不超顶、偏差 ≤20%），加怪只给选择多样性、不加收入。
 const OLD_TIER_TOP = { 5: 1300, 6: 1780, 7: 1980, 8: 2200, 9: 2380, 10: 2620 };
