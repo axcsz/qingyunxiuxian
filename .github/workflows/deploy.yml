@@ -1,0 +1,69 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Build, Provision D1/KV & Deploy
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      - name: Provision Cloudflare D1 & KV and configure wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN || vars.CUSTOM_DOMAIN }}
+        run: node .github/scripts/cf-provision.mjs
+
+      - name: Apply D1 database schema
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 d1 execute moyuan-xiantu-db --remote --yes --file=./migrations/0001_init.sql
+          npx --yes wrangler@4 d1 execute moyuan-xiantu-db --remote --yes --file=./migrations/0002_accounts.sql
+          # 0003 只应执行一次（SQLite 无 ADD COLUMN IF NOT EXISTS）；重复执行报
+          # duplicate column 时即表示列已存在，属预期情况：此时用 SELECT 探查列
+          # 是否存在，存在则放行，不阻塞部署；不存在则本步失败。
+          npx --yes wrangler@4 d1 execute moyuan-xiantu-db --remote --yes --file=./migrations/0003_save_signature.sql || npx --yes wrangler@4 d1 execute moyuan-xiantu-db --remote --yes --command "SELECT save_signature FROM accounts LIMIT 1"
+
+      - name: Deploy Worker & Static Assets to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Sync optional Gemini API secret
+        if: ${{ secrets.GEMINI_API_KEY != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: printf "%s" "$GEMINI_API_KEY" | npx --yes wrangler@4 secret put GEMINI_API_KEY
+
+      - name: Sync optional save signing secret
+        if: ${{ secrets.SAVE_SIGNING_SECRET != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SAVE_SIGNING_SECRET: ${{ secrets.SAVE_SIGNING_SECRET }}
+        run: printf "%s" "$SAVE_SIGNING_SECRET" | npx --yes wrangler@4 secret put SAVE_SIGNING_SECRET
