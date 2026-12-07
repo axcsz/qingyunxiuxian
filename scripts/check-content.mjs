@@ -91,7 +91,7 @@ const OLD_MONSTERS = {
   mon_flame_demon_king: [26400, 2070, 640, 1100, 900],
   mon_void_sovereign: [231791, 20700, 11000, 2200, 1500],
 };
-const REGIONS = ["青岚山脉", "太古剑冢", "云梦泽畔", "幽冥古墟", "天机仙坊"];
+const REGIONS = ["青岚山脉", "太古剑冢", "云梦泽畔", "幽冥古墟", "天机仙坊", "星陨荒原", "万妖山脉", "蓬莱仙岛", "天罚雷域", "九重天阙"];
 const monIds = new Set();
 const perTierTop = {};
 for (const m of mons) {

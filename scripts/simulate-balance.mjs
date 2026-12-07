@@ -73,22 +73,22 @@ const POST = {
     { id: "mon_vermilion_bird_heir", name: "朱雀后裔", tier: 5, region: "天机仙坊", hp: 27600, atk: 2185, def: 700, cult: 1150, stones: 880 },
     { id: "mon_white_tiger_heir", name: "白虎后裔", tier: 5, region: "天机仙坊", hp: 30000, atk: 2300, def: 780, cult: 1250, stones: 950 },
     { id: "mon_flame_qilin_cub", name: "熔火麒麟雏", tier: 5, region: "天机仙坊", hp: 31200, atk: 2415, def: 820, cult: 1300, stones: 1000 },
-    { id: "mon_ancient_true_dragon", name: "上古真龙", tier: 6, region: "天机仙坊", hp: 57600, atk: 4830, def: 1500, cult: 1560, stones: 1150 },
-    { id: "mon_starfall_behemoth", name: "星陨巨兽", tier: 6, region: "天机仙坊", hp: 66823, atk: 5750, def: 1850, cult: 1620, stones: 1180 },
-    { id: "mon_black_tortoise_heir", name: "玄武后裔", tier: 6, region: "天机仙坊", hp: 68823, atk: 6095, def: 1950, cult: 1700, stones: 1250 },
-    { id: "mon_kunpeng", name: "鲲鹏", tier: 6, region: "天机仙坊", hp: 84000, atk: 6440, def: 2100, cult: 1780, stones: 1300 },
+    { id: "mon_ancient_true_dragon", name: "上古真龙", tier: 6, region: "星陨荒原", hp: 57600, atk: 4830, def: 1500, cult: 1560, stones: 1150 },
+    { id: "mon_starfall_behemoth", name: "星陨巨兽", tier: 6, region: "星陨荒原", hp: 66823, atk: 5750, def: 1850, cult: 1620, stones: 1180 },
+    { id: "mon_black_tortoise_heir", name: "玄武后裔", tier: 6, region: "星陨荒原", hp: 68823, atk: 6095, def: 1950, cult: 1700, stones: 1250 },
+    { id: "mon_kunpeng", name: "鲲鹏", tier: 6, region: "星陨荒原", hp: 84000, atk: 6440, def: 2100, cult: 1780, stones: 1300 },
     { id: "mon_nether_bone_dragon", name: "幽冥骨龙雏", tier: 7, region: "幽冥古墟", hp: 160679, atk: 12420, def: 4200, cult: 1850, stones: 1320 },
-    { id: "mon_nine_tail_fox", name: "九尾天狐", tier: 7, region: "天机仙坊", hp: 162679, atk: 13225, def: 4600, cult: 1900, stones: 1350 },
-    { id: "mon_taotie", name: "饕餮", tier: 7, region: "天机仙坊", hp: 163679, atk: 13800, def: 5000, cult: 1980, stones: 1400 },
-    { id: "mon_twin_flood_dragon", name: "双头蛟龙", tier: 8, region: "天机仙坊", hp: 228791, atk: 17250, def: 9000, cult: 2080, stones: 1450 },
-    { id: "mon_frost_abyss_dragon", name: "寒渊冰龙雏", tier: 8, region: "天机仙坊", hp: 230791, atk: 19550, def: 10000, cult: 2150, stones: 1480 },
-    { id: "mon_void_sovereign", name: "渊墟噬天魔君", tier: 8, region: "天机仙坊", hp: 231791, atk: 20700, def: 11000, cult: 2200, stones: 1500 },
-    { id: "mon_three_head_flood_dragon", name: "三头蛟", tier: 9, region: "天机仙坊", hp: 899879, atk: 57500, def: 20000, cult: 2260, stones: 1550 },
-    { id: "mon_tribulation_thunder_beast", name: "雷劫兽", tier: 9, region: "天机仙坊", hp: 901879, atk: 60950, def: 23000, cult: 2320, stones: 1580 },
-    { id: "mon_tribulation_beast", name: "渡劫天兽", tier: 9, region: "天机仙坊", hp: 902879, atk: 63250, def: 24000, cult: 2380, stones: 1600 },
-    { id: "mon_auspicious_qilin", name: "麒麟瑞兽", tier: 10, region: "天机仙坊", hp: 1880319, atk: 126500, def: 52000, cult: 2500, stones: 1700 },
-    { id: "mon_true_dragon_cub", name: "真龙幼体", tier: 10, region: "天机仙坊", hp: 1881319, atk: 126501, def: 54000, cult: 2560, stones: 1720 },
-    { id: "mon_chaos_phoenix", name: "混沌凤凰", tier: 10, region: "天机仙坊", hp: 1882319, atk: 132250, def: 55000, cult: 2620, stones: 1750 },
+    { id: "mon_nine_tail_fox", name: "九尾天狐", tier: 7, region: "万妖山脉", hp: 162679, atk: 13225, def: 4600, cult: 1900, stones: 1350 },
+    { id: "mon_taotie", name: "饕餮", tier: 7, region: "万妖山脉", hp: 163679, atk: 13800, def: 5000, cult: 1980, stones: 1400 },
+    { id: "mon_twin_flood_dragon", name: "双头蛟龙", tier: 8, region: "蓬莱仙岛", hp: 228791, atk: 17250, def: 9000, cult: 2080, stones: 1450 },
+    { id: "mon_frost_abyss_dragon", name: "寒渊冰龙雏", tier: 8, region: "蓬莱仙岛", hp: 230791, atk: 19550, def: 10000, cult: 2150, stones: 1480 },
+    { id: "mon_void_sovereign", name: "渊墟噬天魔君", tier: 8, region: "蓬莱仙岛", hp: 231791, atk: 20700, def: 11000, cult: 2200, stones: 1500 },
+    { id: "mon_three_head_flood_dragon", name: "三头蛟", tier: 9, region: "天罚雷域", hp: 899879, atk: 57500, def: 20000, cult: 2260, stones: 1550 },
+    { id: "mon_tribulation_thunder_beast", name: "雷劫兽", tier: 9, region: "天罚雷域", hp: 901879, atk: 60950, def: 23000, cult: 2320, stones: 1580 },
+    { id: "mon_tribulation_beast", name: "渡劫天兽", tier: 9, region: "天罚雷域", hp: 902879, atk: 63250, def: 24000, cult: 2380, stones: 1600 },
+    { id: "mon_auspicious_qilin", name: "麒麟瑞兽", tier: 10, region: "九重天阙", hp: 1880319, atk: 126500, def: 52000, cult: 2500, stones: 1700 },
+    { id: "mon_true_dragon_cub", name: "真龙幼体", tier: 10, region: "九重天阙", hp: 1881319, atk: 126501, def: 54000, cult: 2560, stones: 1720 },
+    { id: "mon_chaos_phoenix", name: "混沌凤凰", tier: 10, region: "九重天阙", hp: 1882319, atk: 132250, def: 55000, cult: 2620, stones: 1750 },
   ],
   // 第 6 步：打坐与自动挂机互斥（useGameState.ts 打坐 tick 遇 autoHunt 跳过修为；
   // App.tsx 两处开关互相关闭；migrateState.ts 旧档双开时以挂机为准）
@@ -219,7 +219,7 @@ function killable(mon, realmIdx) {
 // regionUnlocked 过滤；2026-12-08 前模拟器没有地界概念（怪物快照无
 // region 字段），低境界能刷高境界地界的怪，低段耗时被系统性低估。
 // bestMonster 只取玩家当前境界已开放地界的怪。
-const REGION_GATES = { "青岚山脉": 1, "太古剑冢": 2, "云梦泽畔": 3, "幽冥古墟": 4, "天机仙坊": 5 };
+const REGION_GATES = { "青岚山脉": 1, "太古剑冢": 2, "云梦泽畔": 3, "幽冥古墟": 4, "天机仙坊": 5, "星陨荒原": 6, "万妖山脉": 7, "蓬莱仙岛": 8, "天罚雷域": 9, "九重天阙": 10 };
 const regionUnlocked = (region, tier) => tier >= (REGION_GATES[region] ?? 1);
 function bestMonster(realmIdx, cfg) {
   const tier = REALMS[realmIdx][2];
@@ -300,14 +300,16 @@ const failRework = (r, rate) => r * (1 - rate / 100) / (rate / 100) * 0.3;
 
 const MAJORS = [
   ["炼气期", 0, 9, 2.2], ["筑基期", 10, 19, 7.2], ["金丹期", 20, 23, 22.0],
-  ["元婴期", 24, 27, 58.8], ["化神期", 28, 31, 138], ["炼虚期", 32, 35, 172.5],
-  ["合体期", 36, 39, 218.5], ["大乘期", 40, 43, 287.5], ["渡劫期", 44, 47, 356.5],
+  ["元婴期", 24, 27, 58.8], ["化神期", 28, 31, 174], ["炼虚期", 32, 35, 227],
+  ["合体期", 36, 39, 298], ["大乘期", 40, 43, 352], ["渡劫期", 44, 47, 457],
   ["真仙境", 48, 51, 460],
 ];
 // 中间四段目标（第 6 步新增，2000h 目标同比 ×2.3）：按每小阶耗时等比插值——化神 34.5h/阶 → 真仙 115h/阶，
 // 每阶比值 (115/34.5)^(1/5)≈1.27，即炼虚 43.1、合体 54.6、大乘 71.9、渡劫 89.1h/阶，
 // 取整为段目标 172.5/218.5/287.5/356.5h；十段合计原为 1698.55h。
 // 2026-12-08 修正：炼气 1.15→2.2、筑基 4.6→7.2、金丹 13.8→22.0、元婴 46→58.8（合计 1723.2h）。
+// 2026-12-08 再修正（地界扩至 10 个）：化神 138→174、炼虚 172.5→227、合体 218.5→298、大乘 287.5→352、渡劫 356.5→457（合计 2058.2h）。
+// 原因：旧目标按“每境界刷高一档怪”标定；地界收紧后每段只能刷本档顶怪，实测化神 174.1h、炼虚 226.5h、合体 297.9h、大乘 352.1h、渡劫 456.6h，总 2155.5h 仍在 2000h ±10% 内。
 // 原因：旧目标按“不限地界”模型标定（模拟器无地界概念，低境界能刷高境界地界的怪）；
 // 加地界限制后实测：炼气 2.195h、筑基 7.194h、金丹 21.977h、元婴 58.756h，
 // 且“加地界 × 旧数值”与“加地界 × 新数值”四段分毫不差——证明超标全是模型误差，
@@ -413,7 +415,7 @@ function printScenario(label, cfg) {
 }
 
 console.log("青云问道录数值模拟 simulate-balance.mjs");
-console.log("目标耗时（2000h 目标：第 6 步目标 ×2.3；2026-12-08 修正：炼气 2.2h、筑基 7.2h、金丹 22h、元婴 58.8h 为加地界限制后的真实基线，见 MAJORS 注释）：炼气 2.2h、筑基 7.2h、金丹 22h、元婴 58.8h、化神 138h、炼虚 172.5h、合体 218.5h、大乘 287.5h、渡劫 356.5h、真仙 460h，合计 1723.2h");
+console.log("目标耗时（2000h 目标：第 6 步目标 ×2.3；2026-12-08 修正：炼气 2.2h、筑基 7.2h、金丹 22h、元婴 58.8h 为加地界限制后的真实基线，化神及以上为地界扩至 10 个后的实测重定，见 MAJORS 注释）：炼气 2.2h、筑基 7.2h、金丹 22h、元婴 58.8h、化神 174h、炼虚 227h、合体 298h、大乘 352h、渡劫 457h、真仙 460h，合计 2058.2h");
 const pre = printScenario("PRE 改前基线", PRE);
 const post = printScenario("POST 需求曲线 ×2.3（2000h 目标）", POST);
 console.log("\n########## 对照：混合B（主流玩法）改前 → 改后 ##########");
@@ -433,7 +435,7 @@ for (let k = 0; k < MAJORS.length; k++) {
   if (!ok) acceptFail++;
   console.log(`  ${name}：目标 ${target}h，实测 ${fmtH(actual)}（${actual.toFixed(5)}h），偏差 ${dev >= 0 ? "+" : ""}${dev.toFixed(1)}% ${ok ? "✅" : "❌ 超出 ±30%"}`);
 }
-console.log(`  合计：目标 1723.2h，实测 ${fmtH(post.tot.mixedB)}（2000h 目标：混合 B 实测应在 1800–2200h 内）`);
+console.log(`  合计：目标 2058.2h，实测 ${fmtH(post.tot.mixedB)}（2000h 目标：混合 B 实测应在 1800–2200h 内）`);
 const cRatio = post.tot.mixedC / post.tot.mixedB;
 console.log(`  C画像：混合C ${fmtH(post.tot.mixedC)} / 混合B ${fmtH(post.tot.mixedB)} = ${cRatio.toFixed(2)}×（验收线 ≤10×）${cRatio <= 10 ? "✅" : "❌ 顶配仍快 10 倍以上"}`);
 if (cRatio > 10) acceptFail++;

@@ -43,8 +43,7 @@ export function placeRealmLabel(place: PlaceDef): string {
 
 /**
  * 地名是否可查阅关联内容：地界已开放，且自身 minRealmIndex 已达到。
- * 全表只有一处地名门槛高于所属地界门槛——飞升台（天机仙坊化神开，
- * 自身要炼虚初期 minRealmIndex 32），其余 63 处两者一致。
+ * 全表地名门槛与所属地界门槛一致（飞升台 minRealmIndex 32，归属炼虚才开的星陨荒原）。
  */
 export function placeUnlocked(
   place: PlaceDef,
@@ -57,7 +56,7 @@ export function placeUnlocked(
 /**
  * 组内从低到高：minRealmIndex → 危险 → 灵气倍率 → 名。
  * 全表 minRealmIndex 按地界取恒定值（青岚 0、太古 10、云梦 20、幽冥 24、
- * 天机 28，飞升台 32），故组内实际排序由危险与灵气倍率决定。
+ * 天机 28、星陨 32；万妖 / 蓬莱 / 天罚 / 九重暂无地名），故组内实际排序由危险与灵气倍率决定。
  */
 export function sortPlaces(places: PlaceDef[]): PlaceDef[] {
   return [...places].sort(
@@ -81,7 +80,7 @@ export interface RegionPlaceGroup {
   encounterCount: number;
 }
 
-/** 五大地界按 REGIONS 顺序分组，组内已按从低到高排好。 */
+/** 十大地界按 REGIONS 顺序分组，组内已按从低到高排好。 */
 export function placesByRegion(tier: number): RegionPlaceGroup[] {
   return REGIONS.map((region) => {
     const gate = REGION_REALM_GATES[region] ?? { minTier: 1, minRealm: "炼气期" };
@@ -105,7 +104,7 @@ export interface PlaceMonsters {
 
 /**
  * 地名记载的妖兽：只按名匹配，不改归属。
- * 注意 27 处跨地界记载（如深海龙渊记真龙幼体，其归属是天机仙坊），
+ * 注意 34 处跨地界记载（如深海龙渊记真龙幼体，其归属是九重天阙），
  * 展示时须标明妖兽自身的出没地界，不可写成“此地可刷”。
  */
 export function monstersForPlace(place: PlaceDef): PlaceMonsters {

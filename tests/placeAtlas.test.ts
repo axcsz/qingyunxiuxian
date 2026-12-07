@@ -24,11 +24,11 @@ const byRegion = (region: string) =>
   PLACES_CATALOG.filter((p) => p.region === region);
 
 describe("PLACES_CATALOG 分组", () => {
-  it("总数 64，按地界分 23 / 16 / 8 / 11 / 6", () => {
+  it("总数 64，按地界分 23 / 16 / 8 / 11 / 5 / 1 / 0 / 0 / 0 / 0", () => {
     assert.equal(PLACES_CATALOG.length, 64);
     assert.deepEqual(
       REGIONS.map((r) => byRegion(r).length),
-      [23, 16, 8, 11, 6]
+      [23, 16, 8, 11, 5, 1, 0, 0, 0, 0]
     );
   });
 
@@ -51,9 +51,19 @@ describe("PLACES_CATALOG 分组", () => {
       "金丹期",
       "元婴期",
       "化神期",
+      "炼虚期",
+      "合体期",
+      "大乘期",
+      "渡劫期",
+      "真仙境",
     ]);
     assert.deepEqual(groups.map((g) => g.unlocked), [
       true,
+      false,
+      false,
+      false,
+      false,
+      false,
       false,
       false,
       false,
@@ -86,10 +96,11 @@ describe("组内从低到高", () => {
     }
   });
 
-  it("飞升台排在天机组最后（minRealmIndex 32，危险致命）", () => {
-    const sorted = sortPlaces(byRegion("天机仙坊"));
-    assert.equal(sorted[sorted.length - 1].name, "飞升台");
-    assert.equal(sorted[sorted.length - 1].minRealmIndex, 32);
+  it("飞升台是星陨组唯一一处（minRealmIndex 32，危险致命）", () => {
+    const sorted = sortPlaces(byRegion("星陨荒原"));
+    assert.equal(sorted.length, 1);
+    assert.equal(sorted[0].name, "飞升台");
+    assert.equal(sorted[0].minRealmIndex, 32);
   });
 });
 
@@ -103,9 +114,9 @@ describe("门槛", () => {
     assert.equal(placeUnlocked(taigu, 2, 10), true);
   });
 
-  it("飞升台门槛高于所属地界：化神开了地界仍锁定，炼虚才开", () => {
+  it("飞升台归属星陨荒原：化神开了天机仍锁定，炼虚才开", () => {
     const feisheng = PLACES_CATALOG.find((p) => p.name === "飞升台")!;
-    assert.equal(feisheng.region, "天机仙坊");
+    assert.equal(feisheng.region, "星陨荒原");
     assert.equal(placeUnlocked(feisheng, 5, 28), false);
     assert.equal(placeUnlocked(feisheng, 6, 32), true);
   });
@@ -129,10 +140,10 @@ describe("关联数据", () => {
     assert.deepEqual(matched.map((m) => m.name), ["食灵蚁群", "噬灵藤兽"]);
   });
 
-  it("奇遇按地界分 31 / 22 / 11 / 10 / 8，且按 minRealmIndex 升序", () => {
+  it("奇遇按地界分 31 / 22 / 11 / 10 / 8 / 0 / 0 / 0 / 0 / 0，且按 minRealmIndex 升序", () => {
     assert.deepEqual(
       REGIONS.map((r) => encountersForRegion(r).length),
-      [31, 22, 11, 10, 8]
+      [31, 22, 11, 10, 8, 0, 0, 0, 0, 0]
     );
     for (const region of REGIONS) {
       const list = encountersForRegion(region);
@@ -145,10 +156,10 @@ describe("关联数据", () => {
     }
   });
 
-  it("可刷妖兽按地界分 17 / 16 / 9 / 11 / 31，且按境界档升序", () => {
+  it("可刷妖兽按地界分 17 / 16 / 9 / 11 / 6 / 6 / 4 / 5 / 5 / 5，且按境界档升序", () => {
     assert.deepEqual(
       REGIONS.map((r) => monstersForRegion(r).length),
-      [17, 16, 9, 11, 31]
+      [17, 16, 9, 11, 6, 6, 4, 5, 5, 5]
     );
     for (const region of REGIONS) {
       const list = monstersForRegion(region);
