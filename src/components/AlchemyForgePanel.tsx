@@ -8,6 +8,7 @@ import {
 } from "../data/cultivationData";
 import { GearSlot, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
+import { itemGradeLabel, pillGradeLabel } from "../utils/pillGrade";
 import { BagPanel } from "./BagPanel";
 import {
   Backpack,
@@ -86,6 +87,13 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
     "gear_wind_boots",
     "gear_herb_jade",
     "gear_sword_crown",
+    "gear_fb007",
+    "gear_fb009",
+    "gear_fb018",
+    "gear_fb021",
+    "gear_fb029",
+    "gear_fb039",
+    "gear_fb047",
   ];
 
   const alchemyTargetExp = state.alchemyLevel * 100;
@@ -333,7 +341,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                       <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
-                        {recipe.rarity}
+                        {pillGradeLabel(recipe.rarity)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>需丹道 {recipe.minAlchemyLevel} 阶</span>
@@ -673,7 +681,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                        <span>{item.rarity}</span>
+                        <span>{itemGradeLabel(item)}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-num">持有 {owned}</span>
                       </div>

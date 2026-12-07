@@ -75,7 +75,7 @@ const itemNames = new Set([...itemSec.matchAll(/name:\s*"([^"]+)"/g)].map((m) =>
 console.log("\n[怪物]");
 const monSec = section("MONSTERS_CATALOG");
 const mons = entriesOf(monSec);
-check(mons.length === 48, "怪物总数 48 只", `实得 ${mons.length}`);
+check(mons.length === 84, "怪物总数 84 只", `实得 ${mons.length}`);
 
 // 第 1 步改后数值（simulation-report.md §7.3）：7 只旧怪一字不改
 const OLD_MONSTERS = {
@@ -144,9 +144,10 @@ for (const [tier, top] of Object.entries(perTierTop)) {
 }
 const tierCounts = {};
 for (const m of mons) tierCounts[field(m, "recommendedTier")] = (tierCounts[field(m, "recommendedTier")] ?? 0) + 1;
-console.log(`  INFO  各 tier 怪物数: ${JSON.stringify(tierCounts)}（第 8 步：每段 3–4 只；内容扩充后每段 4–6 只）`);
+console.log(`  INFO  各 tier 怪物数: ${JSON.stringify(tierCounts)}（表格导入后：1 阶 17、2 阶 16、3 阶 10、4 阶 9、5–6 阶 6、7–10 阶 5）`);
+const EXPECTED_TIER_COUNTS = { 1: 17, 2: 16, 3: 10, 4: 9, 5: 6, 6: 6, 7: 5, 8: 5, 9: 5, 10: 5 };
 for (let t = 1; t <= 10; t++) {
-  check(tierCounts[t] >= 4 && tierCounts[t] <= 6, `tier ${t} 怪物 4–6 只`, `实得 ${tierCounts[t] ?? 0}`);
+  check(tierCounts[t] === EXPECTED_TIER_COUNTS[t], `tier ${t} 怪物 ${EXPECTED_TIER_COUNTS[t]} 只`, `实得 ${tierCounts[t] ?? 0}`);
 }
 // 第 8 步：12 只新怪奖励贴着同 tier 旧最优怪（不超顶、偏差 ≤20%），加怪只给选择多样性、不加收入。
 const OLD_TIER_TOP = { 5: 1300, 6: 1780, 7: 1980, 8: 2200, 9: 2380, 10: 2620 };
@@ -178,7 +179,7 @@ for (const id of NEW_MONSTERS) {
 console.log("\n[奇遇]");
 const encSec = section("LOCAL_ENCOUNTERS");
 const encs = entriesOf(encSec);
-check(encs.length === 45, "奇遇总数 45 条", `实得 ${encs.length}`);
+check(encs.length === 82, "奇遇总数 82 条", `实得 ${encs.length}`);
 const encTitles = new Set();
 let onceCount = 0;
 const poolByBand = { 炼气: 0, 筑基: 0, 金丹: 0, 元婴: 0, 化神: 0 };
@@ -214,14 +215,14 @@ for (const e of encs) {
     `范围 ${Math.min(...deltas)}–${Math.max(...deltas)}`
   );
 }
-check(onceCount === 6, "一次性奇遇 6 条", `实得 ${onceCount}`);
+check(onceCount === 21, "一次性奇遇 21 条", `实得 ${onceCount}`);
 console.log(`  INFO  奇遇境界分池: ${JSON.stringify(poolByBand)}`);
 
 // ---------- 3. 主线 ----------
 console.log("\n[主线]");
 const mainSec = section("MAIN_STORY_NODES");
 const nodes = entriesOf(mainSec);
-check(nodes.length === 18, "主线节点 18 个", `实得 ${nodes.length}`);
+check(nodes.length === 28, "主线节点 28 个", `实得 ${nodes.length}`);
 const nodeIds = new Set();
 let totalCult = 0;
 let totalStones = 0;
@@ -303,6 +304,58 @@ check(
   "秘境秒数按 tier 递增 120/150/180/240/300",
   secretSecs.join("/")
 );
+
+
+// ---------- 5. 灵宝 / 法装 / 地点（表格导入） ----------
+console.log("\n[灵宝 / 法装 / 地点]");
+const trSec = section("SPIRIT_TREASURES_CATALOG");
+const treasures = entriesOf(trSec);
+check(treasures.length === 48, "灵宝总数 48 件（原 7 + 表格 41；法装 7 件在法装表，不计入）", `实得 ${treasures.length}`);
+const trIds = new Set();
+const trNames = new Set();
+const VALID_RARITY = ["凡品", "灵品", "宝品", "地品", "天品", "仙品"];
+for (const t of treasures) {
+  const id = field(t, "id");
+  const nm = field(t, "name");
+  check(!trIds.has(id), `灵宝 id 无重复: ${id}`);
+  check(!trNames.has(nm), `灵宝名无重复: ${nm}`);
+  trIds.add(id); trNames.add(nm);
+  check(VALID_RARITY.includes(field(t, "rarity")), `灵宝品级合法: ${nm}`, field(t, "rarity"));
+  check(["攻伐", "护道", "聚灵", "气运"].includes(field(t, "category")), `灵宝分类合法: ${nm}`, field(t, "category"));
+}
+// 抽奖权重须覆盖全部灵宝（否则新灵宝永远抽不到）
+const gachaSec = src.slice(src.indexOf("export const TREASURE_GACHA_WEIGHTS"), src.indexOf("export const SPIRIT_PETS_CATALOG"));
+const gachaIds = new Set([...gachaSec.matchAll(/id:\s*"([^"]+)"/g)].map((m) => m[1]));
+check(gachaIds.size === treasures.length, "抽奖权重覆盖全部灵宝", `权重 ${gachaIds.size} / 灵宝 ${treasures.length}`);
+for (const id of trIds) check(gachaIds.has(id), `灵宝在抽奖池内: ${id}`);
+const gearSec = section("DHARMA_GEAR_CATALOG");
+const gears = entriesOf(gearSec);
+check(gears.length === 23, "法装总数 23 件（原 16 + 表格 7）", `实得 ${gears.length}`);
+const gearIds = new Set();
+for (const g of gears) {
+  const id = field(g, "id");
+  check(!gearIds.has(id), `法装 id 无重复: ${id}`);
+  gearIds.add(id);
+  check(["robe", "boots", "pendant", "crown"].includes(field(g, "slot")), `法装槽位合法: ${id}`, field(g, "slot"));
+  check(VALID_RARITY.includes(field(g, "rarity")), `法装品级合法: ${id}`, field(g, "rarity"));
+  check(typeof field(g, "price") === "number" && field(g, "price") > 0, `法装有售价: ${id}`);
+}
+const plSec = section("PLACES_CATALOG");
+const places = entriesOf(plSec);
+check(places.length === 64, "地点总数 64 处", `实得 ${places.length}`);
+const plIds = new Set();
+const plNames = new Set();
+for (const pl of places) {
+  const id = field(pl, "id");
+  const nm = field(pl, "name");
+  check(!plIds.has(id), `地点 id 无重复: ${id}`);
+  check(!plNames.has(nm), `地点名无重复: ${nm}`);
+  plIds.add(id); plNames.add(nm);
+  check(REGIONS.includes(field(pl, "region")), `地点区域合法: ${nm}`, field(pl, "region"));
+  const mi = field(pl, "minRealmIndex");
+  check(mi >= 0 && mi <= 51, `地点 minRealmIndex 合法: ${nm}`, `${mi}`);
+  check(typeof field(pl, "auraRate") === "number" && field(pl, "auraRate") > 0, `地点灵气倍率为正: ${nm}`);
+}
 
 // ---------- 汇总 ----------
 console.log(`\n共 ${checks} 项检查，${failures} 项失败。`);

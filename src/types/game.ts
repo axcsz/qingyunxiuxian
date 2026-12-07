@@ -118,6 +118,28 @@ export interface HerbGardenDef {
   description: string;
 }
 
+/** 宗门地名总表导入：64 处地点（展示用数据，不参与境界门槛/打坐公式）。
+    region 按进入最低境界的档位归属现有五大地界；area 保留表格「所属区域」原文；
+    sect 保留表格「关联宗门」原文（表格宗门体系与游戏八大宗门不同名，不强行对应）。 */
+export interface PlaceDef {
+  id: string;
+  name: string;
+  category: "宗门" | "野外区域" | "秘境" | "城镇坊市" | "禁地" | "特殊地点";
+  region: string;
+  area: string;
+  element: string;
+  minRealmIndex: number;
+  danger: string;
+  auraRate: number;
+  facilities: string;
+  materials: string;
+  monsters: string;
+  learnables: string;
+  entry: string;
+  sect: string;
+  description: string;
+}
+
 export type GearSlot = "robe" | "boots" | "pendant" | "crown";
 
 export interface DharmaGearDef {

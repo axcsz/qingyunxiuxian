@@ -482,15 +482,15 @@ describe("第 7 步：印钞点封顶与固定奖励缩放（见 simulation-repo
       total += REALM_STAGES[n.minRealmIndex].requiredCultivation * n.rewardCultivationPct;
     }
     for (const r of REALM_STAGES) totalReq += r.requiredCultivation;
-    assert.equal(MAIN_STORY_NODES.length, 18);
+    assert.equal(MAIN_STORY_NODES.length, 28);
     assert.ok(total < totalReq * 0.1, `主线合计 ${Math.round(total)} 应 < 总需求 10%`);
     assert.ok(total > totalReq * 0.05, `主线合计 ${Math.round(total)} 应 > 总需求 5%`);
   });
 });
 
 describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md §12）", () => {
-  it("主线 18 节点：order 连续且境界门槛单调不减，真仙段 5 节点", () => {
-    assert.equal(MAIN_STORY_NODES.length, 18);
+  it("主线 28 节点：order 连续且境界门槛单调不减，真仙段 5 节点", () => {
+    assert.equal(MAIN_STORY_NODES.length, 28);
     let prev = -1;
     MAIN_STORY_NODES.forEach((n, i) => {
       assert.equal(n.order, i + 1, `${n.id} order 应为 ${i + 1}`);
@@ -515,7 +515,7 @@ describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md 
   });
 
   it("飞升三结局互斥：不选不能领，选定后锁定，三个结局只能领一个", () => {
-    const claimedAllButFinal = MAIN_STORY_NODES.filter((n) => n.order < 18).map((n) => n.id);
+    const claimedAllButFinal = MAIN_STORY_NODES.filter((n) => n.id !== "main_018").map((n) => n.id);
     const makeCtx = (s: PlayerState) => {
       let cur: PlayerState | null = s;
       const ctx: HandlerCtx = {
@@ -581,14 +581,14 @@ describe("第 8 步：主线补完与高 tier 怪物（见 simulation-report.md 
     assert.equal(MAIN_STORY_NODES.filter((n) => n.choices).length, 1, "仅最终节点携带 choices");
   });
 
-  it("怪物 48 只，每 tier 4–6 只", () => {
-    assert.equal(MONSTERS_CATALOG.length, 48);
+  it("怪物 84 只（表格导入 36 只）", () => {
+    assert.equal(MONSTERS_CATALOG.length, 84);
     const counts: Record<number, number> = {};
     for (const m of MONSTERS_CATALOG) counts[m.recommendedTier] = (counts[m.recommendedTier] ?? 0) + 1;
     for (let t = 1; t <= 10; t++) {
-      assert.ok(counts[t] >= 4 && counts[t] <= 6, `tier ${t} 应有 4–6 只，实得 ${counts[t]}`);
+      assert.ok(counts[t] >= 5 && counts[t] <= 17, `tier ${t} 应有 5–17 只，实得 ${counts[t]}`);
     }
-    assert.deepEqual(counts, { 1: 4, 2: 4, 3: 4, 4: 4, 5: 6, 6: 6, 7: 5, 8: 5, 9: 5, 10: 5 });
+    assert.deepEqual(counts, { 1: 17, 2: 16, 3: 10, 4: 9, 5: 6, 6: 6, 7: 5, 8: 5, 9: 5, 10: 5 });
   });
 
   it("12 只新怪奖励贴着同 tier 旧最优（偏差 ≤20%、不超顶），不抬高收入天花板", () => {
