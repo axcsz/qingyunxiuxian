@@ -138,7 +138,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
             {embedded ? "入山验牒 · 道友登录" : "道友玉简 · 云端账号"}
           </h3>
           <p className="text-xs text-stone-500 dark:text-stone-400">
-            登录个人仙牒账号后方可开局修行，存档专属存入 D1 与 KV
+            登录个人仙牒账号后方可开局修行，存档专属存入云端
           </p>
         </div>
         {!embedded && onClose && (
@@ -184,7 +184,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
               <p className="text-xs text-stone-500 dark:text-stone-400 font-num">
                 {session.lastSyncedAt
                   ? `已开启自动同步 · 最近保存：${new Date(session.lastSyncedAt).toLocaleString()}`
-                  : "已开启云端自动同步（D1 与 KV），进度将自动保存"}
+                  : "已开启云端自动同步，进度将自动保存"}
               </p>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
                 超过 1 天未登录将自动退出账户；登录期间活动自动顺延 1 天有效期。
@@ -347,7 +347,7 @@ export const AccountAuthModal: React.FC<AccountAuthModalProps> = ({
         <main className="my-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-4">
             <div className="ink-seal inline-block px-3 py-1 text-xs font-calligraphy text-[#A32C24] dark:text-[#E06C5E] tracking-widest">
-              云端仙牒 · D1 与 KV 专属存档
+              云端仙牒 · 专属存档
             </div>
             <h1 className="font-calligraphy text-4xl sm:text-5xl tracking-wide leading-tight text-balance">
               一纸素笺问长生，半砚浓墨入太虚
