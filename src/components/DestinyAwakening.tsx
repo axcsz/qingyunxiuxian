@@ -321,7 +321,7 @@ export const DestinyAwakening: React.FC<DestinyAwakeningProps> = ({
       </main>
 
       <footer className="pt-4 border-t border-stone-900/10 dark:border-stone-100/10 text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center justify-between gap-2">
-        <span>账号进度专属存入云端（D1 + KV）</span>
+        <span>账号进度专属存入云端</span>
         <span>素笺 / 玄墨双境切换</span>
       </footer>
     </div>
