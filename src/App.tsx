@@ -60,6 +60,7 @@ import {
   handleResolveEncounter as handleResolveEncounterHandler,
   handleManualMeditate as handleManualMeditateHandler,
   handleUseItem as handleUseItemHandler,
+  handleUseRevivePill as handleUseRevivePillHandler,
   handleRerollSpiritRoot as handleRerollSpiritRootHandler,
   handleSwitchPath as handleSwitchPathHandler,
   handleUpgradeCaveArray as handleUpgradeCaveArrayHandler,
@@ -264,6 +265,8 @@ export default function App() {
   ) => handleUpdateCompanionChatHandler(ctx, companionId, playerText, replyText, mood, affinityDelta, insightGain);
 
   const handleUseItem = (itemId: string) => handleUseItemHandler(ctx, itemId);
+
+  const handleUseRevivePill = () => handleUseRevivePillHandler(ctx);
 
   const handleRerollSpiritRoot = () => handleRerollSpiritRootHandler(ctx);
 
@@ -525,7 +528,7 @@ export default function App() {
               <h3 className="font-calligraphy text-3xl">寿元耗尽 · 坐化边缘</h3>
             </div>
             <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-              岁月流逝，道躯生机已近枯竭。若行囊中尚有千年灵芝，可立即服食续命二十五载；亦或选择兵解转世，携半数灵石道缘重入轮回。
+              岁月流逝，道躯生机已近枯竭。若行囊中尚有千年灵芝，可立即服食续命二十五载；若有九转还魂丹，亦可九转还魂再续五十年寿元；亦或选择兵解转世，携半数灵石道缘重入轮回。
             </p>
             <div className="flex flex-col gap-2.5">
               {(gameState.inventory.herb_lingzhi ?? 0) > 0 && (
@@ -537,6 +540,17 @@ export default function App() {
                   服食千年灵芝续命（余 {gameState.inventory.herb_lingzhi} 株 · 寿元 +25 年）
                 </button>
               )}
+              {(gameState.inventory.pill_nine_turn_revival ?? 0) > 0 &&
+                ((gameState.pillUseCounts ?? {}).pill_nine_turn_revival ?? 0) < 3 && (
+                  <button
+                    type="button"
+                    onClick={handleUseRevivePill}
+                    className="w-full py-2.5 text-xs font-medium bg-[#2D5A4C] dark:bg-[#4D8C75] text-stone-50 rounded-md hover:opacity-90"
+                  >
+                    服下九转还魂丹（余 {gameState.inventory.pill_nine_turn_revival} 颗 · 已服{" "}
+                    {(gameState.pillUseCounts ?? {}).pill_nine_turn_revival ?? 0}/3 · 寿元 +50 年，气血回至五成）
+                  </button>
+                )}
               <button
                 type="button"
                 onClick={handleReincarnate}

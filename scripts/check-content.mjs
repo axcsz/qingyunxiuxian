@@ -310,7 +310,7 @@ check(
 console.log("\n[灵宝 / 法装 / 地点]");
 const trSec = section("SPIRIT_TREASURES_CATALOG");
 const treasures = entriesOf(trSec);
-check(treasures.length === 48, "灵宝总数 48 件（原 7 + 表格 41；法装 7 件在法装表，不计入）", `实得 ${treasures.length}`);
+check(treasures.length === 54, "灵宝总数 54 件（原 48 + FB049–FB054 新法宝 6 件；法装 7 件在法装表，不计入）", `实得 ${treasures.length}`);
 const trIds = new Set();
 const trNames = new Set();
 const VALID_RARITY = ["凡品", "灵品", "宝品", "地品", "天品", "仙品"];
@@ -324,7 +324,12 @@ for (const t of treasures) {
   trIds.add(id); trNames.add(nm);
   check(VALID_RARITY.includes(field(t, "rarity")), `灵宝品级合法: ${nm}`, field(t, "rarity"));
   check(VALID_TIERS.includes(field(t, "tier")), `灵宝器阶合法: ${nm}`, field(t, "tier"));
-  check(field(t, "tier") === TIER_BY_RARITY[field(t, "rarity")], `灵宝器阶与品级对应: ${nm}`, `${field(t, "tier")} / ${field(t, "rarity")}`);
+  // FB049–FB054：神器/圣器/道器一律仙品（6 档已满），器阶以 tier 字段区分，故仙品允许多个器阶。
+  const tierOk =
+    field(t, "rarity") === "仙品"
+      ? ["仙器", "神器", "圣器", "道器"].includes(field(t, "tier"))
+      : field(t, "tier") === TIER_BY_RARITY[field(t, "rarity")];
+  check(tierOk, `灵宝器阶与品级对应: ${nm}`, `${field(t, "tier")} / ${field(t, "rarity")}`);
   check(["攻伐", "护道", "聚灵", "气运"].includes(field(t, "category")), `灵宝分类合法: ${nm}`, field(t, "category"));
 }
 // 抽奖权重须覆盖全部灵宝（否则新灵宝永远抽不到）

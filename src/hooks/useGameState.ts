@@ -15,6 +15,7 @@ import {
   SpiritRoot,
 } from "../types/game";
 import { computeDerivedStats, simulateMonsterBattle } from "../utils/gameCalculations";
+import { withChronicle } from "../utils/chronicle";
 import { migrateState } from "../utils/migrateState";
 import {
   clearStoredSaveSignature,
@@ -338,27 +339,66 @@ const derived = useMemo(() => {
 // Idle cultivation & time-based lifespan tick (every 1s)
 useEffect(() => {
   if (!gameState || !derived) return;
+  // 丹毒自然衰减计时：每 60 次 tick（约 1 分钟）-1 点
+  // （自创落地口径：表格“闭关 7 日自然衰减 10 点”无游戏内日周期，按每分钟 -1 落地）。
+  let secondsSinceToxicityDecay = 0;
   const timer = setInterval(() => {
+    secondsSinceToxicityDecay += 1;
+    const decayDue = secondsSinceToxicityDecay >= 60;
+    if (decayDue) secondsSinceToxicityDecay = 0;
     setGameState((prev) => {
       if (!prev) return prev;
       const d = computeDerivedStats(prev);
       const nextAgeYears = d.isInfiniteLifespan
         ? prev.ageYears
         : prev.ageYears + LIFESPAN_YEARS_PER_SECOND;
+      // 战斗增益到期结算：先扣气血（疯魔丹减半，最低剩 10），再转入虚弱（虚弱本身不再带 weakness，不连锁）。
+      let nextBuff = prev.activeCombatBuff;
+      let nextHp = prev.hp;
+      let buffExpiredNote: string | null = null;
+      if (prev.activeCombatBuff && prev.activeCombatBuff.expiresAt <= Date.now()) {
+        const expired = prev.activeCombatBuff;
+        if (expired.hpLossOnEndPct) {
+          nextHp = Math.max(10, Math.floor(prev.hp * (1 - expired.hpLossOnEndPct / 100)));
+        }
+        if (expired.weakness) {
+          nextBuff = {
+            attackPct: expired.weakness.attackPct,
+            expiresAt: Date.now() + expired.weakness.durationMs,
+            label: "虚弱",
+          };
+          buffExpiredNote = `【${expired.label}】药力散去，气血大损，陷入虚弱（攻击 ${expired.weakness.attackPct}%）。`;
+        } else {
+          nextBuff = undefined;
+          buffExpiredNote = `【${expired.label}】药力散去。`;
+        }
+      }
+      const nextToxicity =
+        decayDue && (prev.pillToxicity ?? 0) > 0 ? (prev.pillToxicity ?? 0) - 1 : prev.pillToxicity;
+      const buffChanged = nextBuff !== prev.activeCombatBuff;
+      const toxicityChanged = nextToxicity !== prev.pillToxicity;
+      const hpChanged = nextHp !== prev.hp;
       // 第 6 步：打坐与自动挂机互斥——挂机开启时吐纳暂停，只涨寿元、不涨修为/回血；
       // 开关层（App.tsx 两处 toggle）已保证两者不同时开启，此处是旧档双开时的兜底。
       if (!prev.isMeditating || prev.autoHunt) {
-        return nextAgeYears === prev.ageYears ? prev : { ...prev, ageYears: nextAgeYears };
+        if (nextAgeYears === prev.ageYears && !buffChanged && !toxicityChanged && !hpChanged) {
+          return prev;
+        }
+        const base = { ...prev, ageYears: nextAgeYears, activeCombatBuff: nextBuff, hp: nextHp, pillToxicity: nextToxicity };
+        return buffExpiredNote ? withChronicle(base, "修行", buffExpiredNote, 0) : base;
       }
       const cap = d.currentRealm.requiredCultivation * 1.25;
       const nextCult = Math.min(cap, Math.round(prev.cultivation + d.qiPerSecond));
-      const nextHp = Math.min(d.effectiveMaxHp, prev.hp + 2);
-      return {
+      const nextHpMeditate = Math.min(d.effectiveMaxHp, nextHp + 2);
+      const base = {
         ...prev,
         ageYears: nextAgeYears,
         cultivation: nextCult,
-        hp: nextHp,
+        hp: nextHpMeditate,
+        activeCombatBuff: nextBuff,
+        pillToxicity: nextToxicity,
       };
+      return buffExpiredNote ? withChronicle(base, "修行", buffExpiredNote, 0) : base;
     });
   }, 1000);
   return () => clearInterval(timer);

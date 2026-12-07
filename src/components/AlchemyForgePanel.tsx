@@ -8,7 +8,7 @@ import {
 } from "../data/cultivationData";
 import { GearSlot, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
-import { itemGradeLabel, pillGradeLabel } from "../utils/pillGrade";
+import { itemGradeLabel, pillFullGradeLabel, pillGradeLabel } from "../utils/pillGrade";
 import { BagPanel } from "./BagPanel";
 import {
   Backpack,
@@ -341,7 +341,10 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                       <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
-                        {pillGradeLabel(recipe.rarity)}
+                        {(() => {
+                          const pill = ITEMS_CATALOG[recipe.pillId];
+                          return pill ? pillFullGradeLabel(pill) : pillGradeLabel(recipe.rarity);
+                        })()}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>需丹道 {recipe.minAlchemyLevel} 阶</span>
@@ -681,7 +684,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                        <span>{itemGradeLabel(item)}</span>
+                        <span>{item.category === "pill" ? pillFullGradeLabel(item) : itemGradeLabel(item)}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-num">持有 {owned}</span>
                       </div>

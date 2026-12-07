@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ITEMS_CATALOG } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
-import { itemGradeLabel } from "../utils/pillGrade";
+import { itemGradeLabel, pillFullGradeLabel } from "../utils/pillGrade";
 
 interface BagPanelProps {
   state: PlayerState;
@@ -19,6 +19,18 @@ export const BagPanel: React.FC<BagPanelProps> = ({
     .map(([id, count]) => ({ item: ITEMS_CATALOG[id], count }))
     .filter((entry) => Boolean(entry.item));
 
+  const pillToxicity = state.pillToxicity ?? 0;
+  const buff = state.activeCombatBuff;
+  const buffRemainingMs = buff ? buff.expiresAt - Date.now() : 0;
+  const buffActive = Boolean(buff && buffRemainingMs > 0);
+  const buffRemainingText = buffActive
+    ? buffRemainingMs >= 3600000
+      ? `约 ${Math.floor(buffRemainingMs / 3600000)} 小时 ${Math.floor((buffRemainingMs % 3600000) / 60000)} 分`
+      : buffRemainingMs >= 60000
+        ? `约 ${Math.floor(buffRemainingMs / 60000)} 分 ${Math.floor((buffRemainingMs % 60000) / 1000)} 秒`
+        : `约 ${Math.ceil(buffRemainingMs / 1000)} 秒`
+    : "";
+
   return (
     <div className="space-y-6">
       {notice && (
@@ -26,6 +38,23 @@ export const BagPanel: React.FC<BagPanelProps> = ({
           {notice}
         </div>
       )}
+
+      {/* 丹毒与增益状态 */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-xs text-stone-600 dark:text-stone-400">
+        <span className={pillToxicity >= 100 ? "text-[#A32C24] dark:text-[#E06C5E] font-medium" : ""}>
+          丹毒：<span className="font-num">{pillToxicity}/200</span>
+          {pillToxicity >= 200
+            ? " · 走火入魔风险，突破成功率 -10%"
+            : pillToxicity >= 100
+              ? " · 经脉堵塞，修炼速度 -30%"
+              : ""}
+        </span>
+        {buffActive && (
+          <span className="text-[#2D5A4C] dark:text-[#6EC2A3] font-medium">
+            增益【{buff!.label}】 · 剩余 {buffRemainingText}
+          </span>
+        )}
+      </div>
 
       {/* Inventory Grid */}
       <div className="space-y-3">
@@ -49,7 +78,7 @@ export const BagPanel: React.FC<BagPanelProps> = ({
               >
                 <div className="space-y-1">
                   <div className="text-xs text-stone-500 dark:text-stone-400">
-                    {itemGradeLabel(item)} · 数量 <span className="font-num">{count}</span>
+                    {item.category === "pill" ? pillFullGradeLabel(item) : itemGradeLabel(item)} · 数量 <span className="font-num">{count}</span>
                   </div>
                   <div className="text-sm font-semibold">{item.name}</div>
                   <p className="text-xs text-stone-600 dark:text-stone-400">{item.effectText}</p>

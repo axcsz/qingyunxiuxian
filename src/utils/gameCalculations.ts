@@ -40,6 +40,8 @@ export interface DerivedStats {
   effectiveMaxHp: number;
   effectiveMana: number;
   critChancePct: number;
+  /** 暴击伤害加成百分比（战斗增益，如噬魂丹 +100；暴击倍率 = 1.65 × (1 + critDamagePct/100)）。 */
+  critDamagePct: number;
   alchemySuccessBonus: number;
   alchemyBreakdown: { label: string; value: number }[];
   pillEffectBonusPct: number;
@@ -355,6 +357,18 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
   const activeFortuneValid =
     state.activeFortune && state.activeFortune.expiresAt > Date.now() ? state.activeFortune : null;
 
+  // 单槽战斗增益（服新丹替换旧增益；到期由每秒 tick 结算虚弱/扣血，此处只取未过期的）。
+  const activeBuff =
+    state.activeCombatBuff && state.activeCombatBuff.expiresAt > Date.now()
+      ? state.activeCombatBuff
+      : null;
+  // 悟性临时百分比（养神丹 +50% / 噬魂丹 -20%）：折算为等效悟性，参与打坐/会心/渡劫悟性加成。
+  const effectiveInsight =
+    state.insight + Math.round((state.insight * (activeBuff?.insightPct ?? 0)) / 100);
+
+  // 丹毒（表格“丹毒规则”）：≥100 经脉堵塞，修炼速度 -30%；≥200 走火入魔风险，突破成功率 -10%（见下方渡劫明细）。
+  const pillToxicity = Math.min(200, Math.max(0, state.pillToxicity ?? 0));
+
   // 第 7 步：聚灵阵等级 ≤50、加成 ≤+3.0 qiMult；升级费随等级递增（见 caveArrayUpgradeCostFor）。
   const caveArrayLevel = Math.min(CAVE_ARRAY_MAX_LEVEL, state.caveArrayLevel ?? 1);
   const caveArrayBonus = Math.min(
@@ -379,9 +393,12 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
       grandCycleQiPct +
       (activeFortuneValid?.qiBonusPct ?? 0)) /
       100 +
-    state.insight * 0.008;
+    effectiveInsight * 0.008;
 
-  const qiPerSecond = Number((baseQi * qiMult).toFixed(1));
+  // 丹毒 ≥100 时修炼速度 -30%（经脉堵塞）。
+  const qiPerSecond = Number(
+    (baseQi * qiMult * (pillToxicity >= 100 ? 0.7 : 1)).toFixed(1)
+  );
 
   const rawAttack =
     state.attack + state.artifact.attackBonus + techAtkAdd + treasureAtk + gearAtk + compAtkAdd + merAtk;
@@ -392,24 +409,27 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
           pathDef.attackBonusPct +
           (sect?.attackBonusPct ?? 0) +
           smallCycleBonusPct +
-          (activeFortuneValid?.attackBonusPct ?? 0)) /
+          (activeFortuneValid?.attackBonusPct ?? 0) +
+          (activeBuff?.attackPct ?? 0)) /
           100)
   );
 
   const rawDefense = state.defense + state.artifact.defenseBonus + treasureDef + gearDef + merDef;
   const effectiveDefense = Math.round(
-    rawDefense * (1 + (pathDef.defenseBonusPct + smallCycleBonusPct) / 100)
+    rawDefense * (1 + (pathDef.defenseBonusPct + smallCycleBonusPct + (activeBuff?.defensePct ?? 0)) / 100)
   );
 
+  // 根骨气血上限加成（塑骨/淬骨/洗髓/造化丹），与现有气血加成同口径，上限 +30%。
+  const bonusMaxHpPct = Math.min(30, Math.max(0, state.bonusMaxHpPct ?? 0));
   const rawHp = state.maxHp + treasureHp + gearHp + petHp + compHpAdd + merHp;
   const effectiveMaxHp = Math.round(
-    rawHp * (1 + (raceDef.hpBonusPct + pathDef.hpBonusPct + smallCycleBonusPct) / 100)
+    rawHp * (1 + (raceDef.hpBonusPct + pathDef.hpBonusPct + smallCycleBonusPct + bonusMaxHpPct) / 100)
   );
 
   const effectiveMana = Math.round(
     effectiveMaxHp * 0.55 +
       currentRealm.tier * 80 +
-      state.insight * 5 +
+      effectiveInsight * 5 +
       gearQiPct * 3 +
       treasureQiPct * 3 +
       merQiPct * 2
@@ -417,8 +437,15 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
 
   const critChancePct = Math.min(
     75,
-    8 + Math.floor(state.insight / 4) + petCritPct + pathDef.critBonusPct + merCritPct + gearCritPct
+    8 +
+      Math.floor(effectiveInsight / 4) +
+      petCritPct +
+      pathDef.critBonusPct +
+      merCritPct +
+      gearCritPct +
+      (activeBuff?.critPct ?? 0)
   );
+  const critDamagePct = activeBuff?.critDamagePct ?? 0;
 
   const alchemyBreakdown: { label: string; value: number }[] = [];
   const levelAlch = (state.alchemyLevel - 1) * 5;
@@ -490,7 +517,7 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
     });
   }
 
-  const insightBonus = Math.min(14, Math.floor(state.insight / 6));
+  const insightBonus = Math.min(14, Math.floor(effectiveInsight / 6));
   if (insightBonus > 0) {
     tribulationBreakdown.push({ label: "道心悟性", value: insightBonus });
   }
@@ -556,6 +583,14 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
     });
   }
 
+  // 丹毒 ≥200：走火入魔风险，突破成功率 -10%（自创落地口径；表格只写“有走火入魔风险”）。
+  if (pillToxicity >= 200) {
+    tribulationBreakdown.push({
+      label: "丹毒走火入魔 · 丹毒已满",
+      value: -10,
+    });
+  }
+
   // 平衡：渡劫加成叠加递减。基础成率之外的全部加成合计超过 30 的部分只计 40%，
   // 并把最终成率上限从 98% 降到 95%，避免后期十余项加成把 6% 基础成率顶满。
   // 递减额以负项记入 breakdown，使明细之和与最终成率一致。
@@ -588,6 +623,7 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
     effectiveMaxHp,
     effectiveMana,
     critChancePct,
+    critDamagePct,
     alchemySuccessBonus,
     alchemyBreakdown,
     pillEffectBonusPct: pathDef.pillEffectBonusPct,
@@ -637,7 +673,9 @@ export function simulateMonsterBattle(
   while (playerHp > 0 && monsterHp > 0 && turn <= 12) {
     const isCrit = Math.random() * 100 < derived.critChancePct;
     const rawDmg = Math.max(4, derived.effectiveAttack - monster.defense);
-    const dmg = Math.round(rawDmg * (isCrit ? 1.65 : 0.95 + Math.random() * 0.15));
+    // 暴击倍率 1.65 × (1 + 暴击伤害加成%)，如噬魂丹 +100% 即 3.3 倍。
+    const critMult = 1.65 * (1 + (derived.critDamagePct ?? 0) / 100);
+    const dmg = Math.round(rawDmg * (isCrit ? critMult : 0.95 + Math.random() * 0.15));
     monsterHp = Math.max(0, monsterHp - dmg);
     rounds.push(
       `第${turn}合：${state.name}御使【${state.artifact.name}】${isCrit ? "（会心一击！）" : ""}斩出 ${dmg} 点伤害，妖兽余血 ${monsterHp}。`

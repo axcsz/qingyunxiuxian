@@ -7,6 +7,7 @@ import {
   MAIN_STORY_NODES,
   MERIDIANS_CATALOG,
   REALM_STAGES,
+  SPIRIT_PETS_CATALOG,
   generateDynamicCompanion,
   rollSpiritRoot,
 } from "../data/cultivationData";
@@ -15,6 +16,7 @@ import {
   CultivationPathId,
   EncounterChoice,
   PlayerState,
+  SpiritRoot,
 } from "../types/game";
 import {
   CAVE_ARRAY_BONUS_CAP,
@@ -184,27 +186,140 @@ export const handleUpgradeCaveArray = (ctx: HandlerCtx, ): string => {
   return msg;
 };
 
+const SPIRIT_ROOT_RARITY_ORDER: SpiritRoot["rarity"][] = [
+  "凡品",
+  "灵品",
+  "宝品",
+  "地品",
+  "天品",
+  "仙品",
+];
+
+/** 洗髓丹升档目标加成：目标品级池内灵根三项加成的平均值，四舍五入（自创口径，见任务【8】）。
+    灵品仅青元三灵根 (1.35/5/4)；宝品赤金双与沧溟青木均值 (1.78/9/7)；地品仅天一庚金 (2.35/12/12)；
+    天品九霄紫雷与太虚混沌仙胎均值 (3.35/20/22)；仙品仅新条混沌道胎 (4.2/26/30)。 */
+const ROOT_TIER_UP_AVERAGES: Record<
+  SpiritRoot["rarity"],
+  { qiMultiplier: number; tribulationBonus: number; insightBonus: number }
+> = {
+  "凡品": { qiMultiplier: 1.0, tribulationBonus: 2, insightBonus: 0 },
+  "灵品": { qiMultiplier: 1.35, tribulationBonus: 5, insightBonus: 4 },
+  "宝品": { qiMultiplier: 1.78, tribulationBonus: 9, insightBonus: 7 },
+  "地品": { qiMultiplier: 2.35, tribulationBonus: 12, insightBonus: 12 },
+  "天品": { qiMultiplier: 3.35, tribulationBonus: 20, insightBonus: 22 },
+  "仙品": { qiMultiplier: 4.2, tribulationBonus: 26, insightBonus: 30 },
+};
+
+/** 造化丹随机四项（自创口径：表格“随机一项属性+30”按四项折算；“小概率领悟神通”无神通系统，未落地）。 */
+const CREATION_PILL_ID = "pill_fortune_creation";
+
 export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
   const item = ITEMS_CATALOG[itemId];
   if (!item || (ctx.state.inventory[itemId] ?? 0) <= 0) return "行囊中已无此物。";
 
+  // 九转还魂丹只在寿元耗尽时由坐化弹窗服下，平时服食无益（且终身仅 3 颗，不可浪费）。
+  if (item.revivePill) {
+    return "【九转还魂丹】唯有寿元耗尽、坐化之际方可服下，平时服食无益。";
+  }
+
+  const now = Date.now();
+  const state = ctx.state;
+  const usedCount = (state.pillUseCounts ?? {})[itemId] ?? 0;
+  if (item.lifetimeLimit && usedCount >= item.lifetimeLimit) {
+    return `此丹一生仅可服用${item.lifetimeLimit}颗。`;
+  }
+  if (item.rootTierUp && state.spiritRoot.rarity === "仙品") {
+    return "灵根已至仙品，无可再升。";
+  }
+  const activePetEntry = item.petLevelUp
+    ? Object.values(state.pets ?? {}).find((p) => p.active)
+    : undefined;
+  if (item.petLevelUp && !activePetEntry) {
+    return "需先有出战灵宠，方可服下化形丹。";
+  }
+  // 根骨气血上限 +30% 已满时：塑骨/淬骨拒绝服用不消耗；洗髓丹仍做灵根提升、跳过气血部分。
+  const curBonusHp = Math.min(30, state.bonusMaxHpPct ?? 0);
+  const hpPctGain = item.bonusMaxHpPct ?? 0;
+  if (hpPctGain > 0 && !item.rootTierUp && curBonusHp >= 30) {
+    return "根骨已至上限，此丹再服无益。";
+  }
+
   const mult = 1 + ctx.derived.pillEffectBonusPct / 100;
   // 第 7 步：丹药修为 = 当前阶 required × cultivationPct（旧固定 cultivationGain 不再用于结算）。
-  const cultAdd = Math.round(
+  let cultAdd = Math.round(
     realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, item.cultivationPct ?? 0) *
       mult
   );
   const hpAdd = Math.round(
     ((item.hpRestorePct ?? 0) * ctx.derived.effectiveMaxHp + (item.hpRestore ?? 0)) * mult
   );
-  const insightAdd = item.insightBoost ?? 0;
-  const lifespanAdd = item.lifespanBoost ?? (itemId === "herb_lingzhi" ? 25 : 0);
+  let insightAdd = item.insightBoost ?? 0;
+  let lifespanAdd = item.lifespanBoost ?? (itemId === "herb_lingzhi" ? 25 : 0);
+  let bonusHpGain = 0;
+  let creationNote = "";
+  if (itemId === CREATION_PILL_ID) {
+    const roll = Math.floor(Math.random() * 4);
+    if (roll === 0) {
+      insightAdd += 5;
+      creationNote = "造化流转，悟性 +5";
+    } else if (roll === 1) {
+      lifespanAdd += 30;
+      creationNote = "造化流转，寿元上限 +30 年";
+    } else if (roll === 2) {
+      if (curBonusHp >= 30) {
+        // 根骨已满时气血选项改授寿元 +30 年。
+        lifespanAdd += 30;
+        creationNote = "造化流转：根骨已至上限，改为寿元上限 +30 年";
+      } else {
+        bonusHpGain = Math.min(10, 30 - curBonusHp);
+        creationNote = `造化流转，气血上限 +${bonusHpGain}%`;
+      }
+    } else {
+      cultAdd += Math.round(
+        realmScaledCultivation(ctx.derived.currentRealm.requiredCultivation, 0.3) * mult
+      );
+      creationNote = "造化流转，修为 +30%当前阶需求";
+    }
+  } else if (hpPctGain > 0) {
+    bonusHpGain = Math.min(hpPctGain, 30 - curBonusHp);
+  }
+
+  let rootNote = "";
+  let nextRoot = state.spiritRoot;
+  if (item.rootTierUp) {
+    const curIdx = SPIRIT_ROOT_RARITY_ORDER.indexOf(state.spiritRoot.rarity);
+    const targetRarity = SPIRIT_ROOT_RARITY_ORDER[Math.min(5, curIdx + 1)];
+    const avg = ROOT_TIER_UP_AVERAGES[targetRarity];
+    nextRoot = {
+      ...state.spiritRoot,
+      rarity: targetRarity,
+      qiMultiplier: avg.qiMultiplier,
+      tribulationBonus: avg.tribulationBonus,
+      insightBonus: avg.insightBonus,
+    };
+    rootNote = `灵根升为【${targetRarity} · ${state.spiritRoot.name}】`;
+  }
 
   const parts: string[] = [];
   if (cultAdd > 0) parts.push(`修为 +${cultAdd}`);
   if (hpAdd > 0) parts.push(`气血回复 ${hpAdd}`);
   if (insightAdd > 0) parts.push(`悟性 +${insightAdd}`);
   if (lifespanAdd > 0) parts.push(`寿元上限 +${lifespanAdd} 年`);
+  if (bonusHpGain > 0) parts.push(`气血上限 +${bonusHpGain}%`);
+  if (rootNote) parts.push(rootNote);
+  if (item.combatBuff) parts.push(`得【${item.combatBuff.label}】增益`);
+  if (item.petLevelUp && activePetEntry) {
+    const petName =
+      SPIRIT_PETS_CATALOG.find((p) => p.id === activePetEntry.petId)?.name ?? activePetEntry.petId;
+    parts.push(`出战灵宠【${petName}】升至 ${activePetEntry.level + 1} 阶`);
+  }
+  if (item.toxicity) {
+    parts.push(item.toxicity > 0 ? `丹毒 +${item.toxicity}` : `丹毒 ${item.toxicity}`);
+  }
+  if (creationNote) parts.push(creationNote);
+  if (item.rootTierUp && hpPctGain > 0 && bonusHpGain === 0) {
+    parts.push("根骨已至上限，气血未再提升");
+  }
 
   const msg = `服食炼化【${item.name}】：${parts.join("，") || "灵气入脉，神清气爽"}！`;
 
@@ -213,6 +328,14 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
     const d = computeDerivedStats(prev);
     const nextInv = { ...prev.inventory };
     nextInv[itemId] = Math.max(0, (nextInv[itemId] ?? 0) - 1);
+    const nextCounts = item.lifetimeLimit
+      ? { ...(prev.pillUseCounts ?? {}), [itemId]: ((prev.pillUseCounts ?? {})[itemId] ?? 0) + 1 }
+      : prev.pillUseCounts;
+    const nextPets = { ...prev.pets };
+    if (item.petLevelUp && activePetEntry) {
+      const key = Object.keys(prev.pets ?? {}).find((k) => prev.pets[k].active);
+      if (key) nextPets[key] = { ...prev.pets[key], level: prev.pets[key].level + 1 };
+    }
     return withChronicle(
       {
         ...prev,
@@ -221,12 +344,51 @@ export const handleUseItem = (ctx: HandlerCtx, itemId: string): string => {
         insight: prev.insight + insightAdd,
         maxLifespan: prev.maxLifespan + lifespanAdd,
         inventory: nextInv,
+        spiritRoot: nextRoot,
+        pets: nextPets,
+        pillToxicity: Math.min(200, Math.max(0, (prev.pillToxicity ?? 0) + (item.toxicity ?? 0))),
+        activeCombatBuff: item.combatBuff
+          ? { ...item.combatBuff, expiresAt: now + item.combatBuff.durationMs }
+          : prev.activeCombatBuff,
+        pillUseCounts: nextCounts,
+        bonusMaxHpPct: Math.min(30, (prev.bonusMaxHpPct ?? 0) + bonusHpGain),
       },
       "修行",
       msg
     );
   });
   inkAudio.playChime(lifespanAdd > 0 ? 783.99 : 659.25, 0.22);
+  return msg;
+};
+
+// 九转还魂丹复活（寿元耗尽弹窗专用）：消耗 1 颗、终身次数 +1、寿元 +50 年（自创：
+// 表格只写复活+50%气血，按延寿丹 20 年/长生丹 100 年之间取中）、气血回至 50% 有效最大值。
+export const handleUseRevivePill = (ctx: HandlerCtx): string => {
+  const pillId = "pill_nine_turn_revival";
+  const item = ITEMS_CATALOG[pillId];
+  if (!item || (ctx.state.inventory[pillId] ?? 0) <= 0) return "行囊中已无九转还魂丹。";
+  const used = (ctx.state.pillUseCounts ?? {})[pillId] ?? 0;
+  if (used >= 3) return "九转还魂丹一生仅可服用 3 颗，此身缘分已尽。";
+  const msg = "寿元耗尽之际服下【九转还魂丹】，九转还魂、再续仙缘：寿元 +50 年，气血回至五成！";
+  ctx.setGameState((prev) => {
+    if (!prev) return prev;
+    const d = computeDerivedStats(prev);
+    const nextInv = { ...prev.inventory };
+    nextInv[pillId] = Math.max(0, (nextInv[pillId] ?? 0) - 1);
+    return withChronicle(
+      {
+        ...prev,
+        inventory: nextInv,
+        pillUseCounts: { ...(prev.pillUseCounts ?? {}), [pillId]: used + 1 },
+        maxLifespan: prev.maxLifespan + 50,
+        hp: Math.round(d.effectiveMaxHp * 0.5),
+        pillToxicity: Math.min(200, Math.max(0, (prev.pillToxicity ?? 0) + (item.toxicity ?? 0))),
+      },
+      "丹器",
+      msg
+    );
+  });
+  inkAudio.playChime(783.99, 0.25);
   return msg;
 };
 

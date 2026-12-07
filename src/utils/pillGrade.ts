@@ -19,6 +19,28 @@ export function pillGradeLabel(rarity: SpiritRootRarity, quality: PillQuality = 
   return `${GRADE_BY_RARITY[rarity]}品·${quality}`;
 }
 
+/** 数字→中文数字（丹纹展示用，1–9）。 */
+const CHINESE_NUMERALS = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+export function chineseNumeral(n: number): string {
+  return CHINESE_NUMERALS[n] ?? String(n);
+}
+
+/** 丹纹展示：有 danwen 字段的丹药显示“X纹”（如二纹、九纹），无则为空。 */
+export function pillDanwenLabel(item: { danwen?: number }): string {
+  return item.danwen ? `${chineseNumeral(item.danwen)}纹` : "";
+}
+
+/** 丹药行完整品阶展示：“X品·中品·二纹”（品质目前恒为中品，见 pillGradeLabel 注释；丹纹仅展示）。 */
+export function pillFullGradeLabel(item: {
+  category: string;
+  rarity: SpiritRootRarity;
+  danwen?: number;
+}): string {
+  if (item.category !== "pill") return item.rarity;
+  const danwen = pillDanwenLabel(item);
+  return danwen ? `${pillGradeLabel(item.rarity)}·${danwen}` : pillGradeLabel(item.rarity);
+}
+
 /** 物品行通用：丹药显示“X品·品质”，灵草/矿石等其余物品仍显示原品级。 */
 export function itemGradeLabel(item: { category: string; rarity: SpiritRootRarity }): string {
   return item.category === "pill" ? pillGradeLabel(item.rarity) : item.rarity;

@@ -72,6 +72,21 @@ export interface RealmStage {
 
 export type ItemCategory = "herb" | "ore" | "pill" | "gift" | "core";
 
+export interface CombatBuffDef {
+  attackPct?: number;
+  defensePct?: number;
+  critPct?: number;
+  critDamagePct?: number;
+  insightPct?: number;
+  /** 增益持续毫秒（写在丹药上）；玩家身上的生效实例另存 expiresAt。 */
+  durationMs: number;
+  label: string;
+  /** 到期后转入的虚弱（攻击减益 + 持续毫秒），虚弱本身不再带 weakness。 */
+  weakness?: { attackPct: number; durationMs: number };
+  /** 到期时按当前气血百分比扣血（如疯魔丹 50 即减半，最低剩 10）。 */
+  hpLossOnEndPct?: number;
+}
+
 export interface GameItem {
   id: string;
   name: string;
@@ -91,6 +106,22 @@ export interface GameItem {
   affinityBoost?: number;
   insightBoost?: number;
   lifespanBoost?: number;
+  /** 丹纹（仅展示，不算数值）：表格丹 2 纹，保留旧丹 9 纹（极品九纹口径）。 */
+  danwen?: number;
+  /** 丹毒变化值（正加负减）：表格丹按丹毒·中品基准，解毒类为负值；服丹后计入 PlayerState.pillToxicity。 */
+  toxicity?: number;
+  /** 终身服用上限（颗）：达上限后拒绝服用、不消耗。 */
+  lifetimeLimit?: number;
+  /** 洗髓丹：灵根升一档（凡→灵→宝→地→天→仙）。 */
+  rootTierUp?: boolean;
+  /** 化形丹：出战灵宠 level +1。 */
+  petLevelUp?: boolean;
+  /** 九转还魂丹：仅寿元耗尽时可服，复活并延寿。 */
+  revivePill?: boolean;
+  /** 战斗/悟性临时增益（单槽，服用新丹替换旧增益）。 */
+  combatBuff?: CombatBuffDef;
+  /** 气血上限加成百分比（塑骨/淬骨/洗髓/造化丹根骨项），与 bonusMaxHpPct 共用 +30 上限。 */
+  bonusMaxHpPct?: number;
   price: number;
 }
 
@@ -266,6 +297,9 @@ export interface SpiritTreasureDef {
   baseHp: number;
   qiBonusPct: number;
   tribulationBonus: number;
+  /** 装备/抽取最低境界下标（仅 FB049–FB054 新法宝填写：神器 28 化神、圣器 32 炼虚、道器 36 合体；旧法宝无此限制）。
+      目前仅作数据记录与展示，抽奖 rollSpiritTreasure 暂不按此过滤。 */
+  minRealmIndex?: number;
 }
 
 export interface OwnedTreasure {
@@ -539,6 +573,19 @@ export interface MeridianDef {
   tribulationPerLevel: number;
 }
 
+/** 单槽战斗增益的生效实例（PlayerState.activeCombatBuff）：丹药 combatBuff + 到期时间戳。 */
+export interface ActiveCombatBuff {
+  attackPct?: number;
+  defensePct?: number;
+  critPct?: number;
+  critDamagePct?: number;
+  insightPct?: number;
+  expiresAt: number;
+  label: string;
+  weakness?: { attackPct: number; durationMs: number };
+  hpLossOnEndPct?: number;
+}
+
 export interface ActiveFortune {
   id: string;
   hexagram: string;
@@ -608,6 +655,14 @@ export interface PlayerState {
   lastRuinAt?: number;
   meridians: Record<string, number>;
   activeFortune: ActiveFortune | null;
+  /** 丹毒 0–200：服丹累积（GameItem.toxicity），每分钟 -1；≥100 修炼速度 -30%，≥200 突破成功率 -10%。 */
+  pillToxicity?: number;
+  /** 单槽战斗增益（服新丹替换旧增益，含养神丹与战斗丹互斥）；到期后按 weakness/hpLossOnEndPct 结算。 */
+  activeCombatBuff?: ActiveCombatBuff;
+  /** 各丹药终身已服颗数（lifetimeLimit 校验用）。 */
+  pillUseCounts?: Record<string, number>;
+  /** 根骨气血上限加成百分比（塑骨/淬骨/洗髓/造化丹），上限 +30%。 */
+  bonusMaxHpPct?: number;
   lastDivinationAt: number;
   /** 上一次结算奇遇的时间戳（奇遇 90 秒冷却，复用占卜 lastDivinationAt 的同款机制） */
   lastEncounterAt?: number;
