@@ -1,0 +1,410 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createInitialPlayerState,
+  generateDynamicCompanion,
+  MONSTERS_CATALOG,
+  REALM_STAGES,
+} from "../data/cultivationData";
+import {
+  AccountSession,
+  BattleReport,
+  ChronicleEntry,
+  CultivationPathId,
+  PlayerState,
+  RaceId,
+  SpiritRoot,
+} from "../types/game";
+import { computeDerivedStats, simulateMonsterBattle } from "../utils/gameCalculations";
+import { migrateState } from "../utils/migrateState";
+import {
+  clearStoredSaveSignature,
+  getStoredSaveSignature,
+  storeSaveSignature,
+} from "../utils/saveSignature";
+import { inkAudio } from "../utils/sound";
+
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+export const LIFESPAN_YEARS_PER_SECOND = 1 / 60; // 60 seconds of game time = 1 cultivation year（改前 1/15：开局 16 岁、寿 120 年时 26 分钟必死）
+
+export interface UseGameStateOptions {
+  /** 登录过期/登出时重置 App 的 UI 状态（关闭账号弹窗与渡劫弹窗）。 */
+  onSessionReset: () => void;
+  /** 角色就绪（登录恢复 / 新开局）时切到历练页并关闭账号弹窗。 */
+  onCharacterLoaded: () => void;
+  /** 仅关闭账号弹窗（注册成功、尚无角色时）。 */
+  onCloseAccountModal: () => void;
+}
+
+// 游戏状态 + 云同步 + 两条 tick（打坐/寿元 1s、自动挂机 4s）+ 开局。
+// 由 App.tsx 逐字抽出；App 只保留主题/分页/弹窗等 UI 状态，通过 opts 回调联动。
+export function useGameState(opts: UseGameStateOptions) {
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+
+const [gameState, setGameState] = useState<PlayerState | null>(null);
+const [accountSession, setAccountSession] = useState<AccountSession | null>(null);
+const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+
+const [lastBattle, setLastBattle] = useState<BattleReport | null>(null);
+const [reincarnationStones, setReincarnationStones] = useState<number>(0);
+
+const latestStateRef = useRef<PlayerState | null>(null);
+latestStateRef.current = gameState;
+const accountSessionRef = useRef<AccountSession | null>(null);
+accountSessionRef.current = accountSession;
+const lastActivityAtRef = useRef<number>(Date.now());
+const syncTimerRef = useRef<number | null>(null);
+
+const forceExpireLogout = (reason: string) => {
+  if (syncTimerRef.current !== null) {
+    window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = null;
+  }
+  // 第 9 步：登出即丢弃本地保管的存档签名，下次登录由服务端重新签发。
+  clearStoredSaveSignature();
+  setAccountSession(null);
+  setGameState(null);
+  setLastBattle(null);
+  optsRef.current.onSessionReset();
+  setSessionNotice(reason);
+};
+
+const autoSyncToCloud = async (
+  sessionOverride?: AccountSession | null,
+  stateOverride?: PlayerState | null
+): Promise<void> => {
+  const sess = sessionOverride ?? accountSessionRef.current;
+  const targetState = stateOverride ?? latestStateRef.current;
+  if (!sess || !targetState) return;
+  const realmInfo = REALM_STAGES[targetState.realmIndex] ?? REALM_STAGES[0];
+  try {
+    const resp = await fetch("/api/account/save", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sess.token}`,
+      },
+      body: JSON.stringify({
+        realmName: `${realmInfo.major}${realmInfo.minor}`,
+        state: targetState,
+        // 第 9 步存档签名：出示上一次服务端签发的签名；服务端验签通过后
+        // 签发新签名（见下），验不过返回 400 时本次静默，待下次同步重试。
+        signature: getStoredSaveSignature() ?? undefined,
+      }),
+    });
+    if (resp.status === 401) {
+      forceExpireLogout("超过 1 天未登录或登录态已过期，已自动退出账户，请重新登录。");
+      return;
+    }
+    if (!resp.ok) return;
+    const data = (await resp.json()) as {
+      updatedAt?: number;
+      expiresAt?: number;
+      signature?: string | null;
+    };
+    // 保管服务端新签发的签名，供下次保存出示。
+    storeSaveSignature(data.signature ?? null);
+    setAccountSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            lastSyncedAt: data.updatedAt ?? Date.now(),
+            expiresAt: data.expiresAt ?? Date.now() + SESSION_TTL_MS,
+          }
+        : prev
+    );
+  } catch {
+    // silent retry on next auto-sync cycle
+  }
+};
+
+const handleLogoutAccount = async () => {
+  if (syncTimerRef.current !== null) {
+    window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = null;
+  }
+  if (accountSession) {
+    if (latestStateRef.current) {
+      await autoSyncToCloud(accountSession, latestStateRef.current).catch(() => {});
+    }
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accountSession.token}` },
+    }).catch(() => {});
+  }
+  // 第 9 步：登出即丢弃本地保管的存档签名，下次登录由服务端重新签发。
+  clearStoredSaveSignature();
+  setAccountSession(null);
+  setGameState(null);
+  setLastBattle(null);
+  optsRef.current.onSessionReset();
+  setSessionNotice(null);
+};
+
+const handleAuthSuccess = (
+  nextSession: AccountSession,
+  remoteState: PlayerState | null,
+  mode: "login" | "register"
+): string => {
+  lastActivityAtRef.current = Date.now();
+  setSessionNotice(null);
+  setAccountSession(nextSession);
+  if (mode === "login" && remoteState) {
+    const migrated = migrateState(remoteState);
+    setGameState(migrated);
+    optsRef.current.onCharacterLoaded();
+    return `欢迎归来，${nextSession.username}！已恢复云端角色【${migrated.name}】。`;
+  }
+  setGameState(null);
+  optsRef.current.onCloseAccountModal();
+  return mode === "register"
+    ? `账号【${nextSession.username}】注册成功！请塑造你的修仙道体。`
+    : `登录成功！该账号尚无角色档案，请创建新道号。`;
+};
+
+// Track user activity to slide 1-day expiration while active & expire after 1 day of inactivity
+useEffect(() => {
+  if (!accountSession) return;
+  lastActivityAtRef.current = Date.now();
+
+  const markActive = () => {
+    const now = Date.now();
+    if (now - lastActivityAtRef.current >= 5000) {
+      lastActivityAtRef.current = now;
+    }
+  };
+
+  window.addEventListener("pointerdown", markActive, { passive: true });
+  window.addEventListener("keydown", markActive);
+
+  const checkTimer = window.setInterval(async () => {
+    const sess = accountSessionRef.current;
+    if (!sess) return;
+    const now = Date.now();
+    const idleMs = now - lastActivityAtRef.current;
+    if (idleMs >= SESSION_TTL_MS || (sess.expiresAt && now >= sess.expiresAt)) {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sess.token}` },
+      }).catch(() => {});
+      forceExpireLogout("超过 1 天未登录或未活动，已自动退出账户，请重新登录。");
+      return;
+    }
+
+    // Slide server-side TTL if user is active before creating a character (otherwise auto-sync slides it)
+    if (!latestStateRef.current && idleMs < 60_000) {
+      try {
+        const resp = await fetch("/api/auth/session", {
+          headers: { Authorization: `Bearer ${sess.token}` },
+        });
+        if (resp.status === 401) {
+          forceExpireLogout("超过 1 天未登录或登录态已过期，已自动退出账户，请重新登录。");
+          return;
+        }
+        if (resp.ok) {
+          const data = (await resp.json()) as { expiresAt?: number };
+          if (data.expiresAt) {
+            setAccountSession((prev) => (prev ? { ...prev, expiresAt: data.expiresAt } : prev));
+          }
+        }
+      } catch {
+        // ignore transient network check error
+      }
+    }
+  }, 30_000);
+
+  return () => {
+    window.removeEventListener("pointerdown", markActive);
+    window.removeEventListener("keydown", markActive);
+    window.clearInterval(checkTimer);
+  };
+}, [accountSession?.token]);
+
+// Automatic cloud sync (debounced 8s after state changes + clean teardown)
+useEffect(() => {
+  if (!accountSession || !gameState) return;
+  if (syncTimerRef.current !== null) return;
+  syncTimerRef.current = window.setTimeout(() => {
+    syncTimerRef.current = null;
+    if (accountSessionRef.current && latestStateRef.current) {
+      autoSyncToCloud(accountSessionRef.current, latestStateRef.current).catch(() => {});
+    }
+  }, 8000);
+}, [accountSession?.token, gameState]);
+
+useEffect(() => {
+  return () => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+  };
+}, []);
+
+const derived = useMemo(() => {
+  if (!gameState) return null;
+  return computeDerivedStats(gameState);
+}, [gameState]);
+
+// Idle cultivation & time-based lifespan tick (every 1s)
+useEffect(() => {
+  if (!gameState || !derived) return;
+  const timer = setInterval(() => {
+    setGameState((prev) => {
+      if (!prev) return prev;
+      const d = computeDerivedStats(prev);
+      const nextAgeYears = d.isInfiniteLifespan
+        ? prev.ageYears
+        : prev.ageYears + LIFESPAN_YEARS_PER_SECOND;
+      // 第 6 步：打坐与自动挂机互斥——挂机开启时吐纳暂停，只涨寿元、不涨修为/回血；
+      // 开关层（App.tsx 两处 toggle）已保证两者不同时开启，此处是旧档双开时的兜底。
+      if (!prev.isMeditating || prev.autoHunt) {
+        return nextAgeYears === prev.ageYears ? prev : { ...prev, ageYears: nextAgeYears };
+      }
+      const cap = d.currentRealm.requiredCultivation * 1.25;
+      const nextCult = Math.min(cap, Math.round(prev.cultivation + d.qiPerSecond));
+      const nextHp = Math.min(d.effectiveMaxHp, prev.hp + 2);
+      return {
+        ...prev,
+        ageYears: nextAgeYears,
+        cultivation: nextCult,
+        hp: nextHp,
+      };
+    });
+  }, 1000);
+  return () => clearInterval(timer);
+}, [Boolean(gameState)]);
+
+// Auto-hunt monster tick (every 4s)
+useEffect(() => {
+  if (!gameState || !gameState.autoHunt) return;
+  const timer = setInterval(() => {
+    setGameState((prev) => {
+      if (!prev || !prev.autoHunt) return prev;
+      const d = computeDerivedStats(prev);
+      const monster =
+        MONSTERS_CATALOG.find((m) => m.id === prev.selectedMonsterId) ?? MONSTERS_CATALOG[0];
+      const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(prev, d, monster);
+      setLastBattle(report);
+
+      const nextInv = { ...prev.inventory };
+      for (const id of itemIdsDropped) {
+        nextInv[id] = (nextInv[id] ?? 0) + 1;
+      }
+      const nextPets = { ...prev.pets };
+      if (petCapturedId && !nextPets[petCapturedId]) {
+        nextPets[petCapturedId] = { petId: petCapturedId, level: 1, exp: 0, active: false };
+      }
+
+      const cap = d.currentRealm.requiredCultivation * 1.25;
+      const nextCult = Math.min(cap, prev.cultivation + report.cultivationGained);
+
+      let nextProfiles = prev.companionProfiles ?? {};
+      let nextCompanions = prev.companions;
+      let companionNote = "";
+
+      if (
+        report.victory &&
+        Object.keys(nextProfiles).length < 12 &&
+        Math.random() < 0.05
+      ) {
+        const existingNames = new Set(Object.values(nextProfiles).map((c) => c.name));
+        const created = generateDynamicCompanion(
+          prev.realmIndex,
+          monster.region,
+          existingNames
+        );
+        nextProfiles = { ...nextProfiles, [created.profile.id]: created.profile };
+        nextCompanions = {
+          ...nextCompanions,
+          [created.profile.id]: {
+            companionId: created.profile.id,
+            affinity: 24,
+            realmIndex: created.initialRealmIndex,
+            isDaoPartner: false,
+            lastMood: "感激",
+            history: [
+              {
+                role: "companion" as const,
+                text: `多谢道友方才于${monster.region}击退妖兽解围，日后若有差遣，定当同行。`,
+              },
+            ],
+          },
+        };
+        companionNote = `，更于乱战间结识新道友【${created.profile.name}】`;
+      }
+
+      const logMsg = report.victory
+        ? `挂机斩杀【${monster.name}】，修为 +${report.cultivationGained}，灵石 +${report.stonesGained}${
+            report.drops.length ? `，得 ${report.drops.join("、")}` : ""
+          }${companionNote}。`
+        : `遇【${monster.name}】力战而退，修为微增 +${report.cultivationGained}。`;
+
+      const entry: ChronicleEntry = {
+        id: `hunt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        yearText: `修仙历 · 第 ${Math.max(1, Math.floor(prev.ageYears) - 15)} 年`,
+        category: "讨伐",
+        text: logMsg,
+      };
+
+      return {
+        ...prev,
+        cultivation: nextCult,
+        spiritStones: prev.spiritStones + report.stonesGained,
+        hp: report.hpRemaining,
+        inventory: nextInv,
+        pets: nextPets,
+        companionProfiles: nextProfiles,
+        companions: nextCompanions,
+        chronicles: [entry, ...prev.chronicles].slice(0, 60),
+      };
+    });
+  }, 4000);
+  return () => clearInterval(timer);
+}, [Boolean(gameState), gameState?.autoHunt, gameState?.selectedMonsterId]);
+
+
+const handleBeginJourney = (
+  name: string,
+  root: SpiritRoot,
+  drawsLeft: number,
+  race: RaceId,
+  cultivationPath: CultivationPathId
+) => {
+  const fresh = createInitialPlayerState(name, root, drawsLeft, race, cultivationPath);
+  if (reincarnationStones > 0) {
+    fresh.spiritStones += reincarnationStones;
+    fresh.chronicles = [
+      {
+        id: `reinc-${Date.now()}`,
+        yearText: "修仙历 · 第 1 年",
+        category: "修行",
+        text: `前世道缘未绝，你携兵解遗泽 ${reincarnationStones} 枚灵石转世重修，再踏仙途！`,
+      },
+      ...fresh.chronicles,
+    ];
+    setReincarnationStones(0);
+  }
+  setGameState(fresh);
+  optsRef.current.onCharacterLoaded();
+  inkAudio.playPentatonicAscend();
+  if (accountSession) {
+    autoSyncToCloud(accountSession, fresh).catch(() => {});
+  }
+};
+
+  return {
+    gameState,
+    setGameState,
+    derived,
+    accountSession,
+    sessionNotice,
+    lastBattle,
+    setLastBattle,
+    reincarnationStones,
+    setReincarnationStones,
+    handleAuthSuccess,
+    handleLogoutAccount,
+    handleBeginJourney,
+  };
+}
