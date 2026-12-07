@@ -1,15 +1,13 @@
 import React, { useState} from "react";
 import { CULTIVATION_PATHS} from "../data/cultivationData";
-import { AccountSession, CultivationPathId, PlayerState, ThemeMode} from "../types/game";
-import { LogIn, LogOut, Moon, RefreshCw, RotateCcw, Sun, UserCheck, Volume2, VolumeX} from "lucide-react";
+import { AccountSession, CultivationPathId, PlayerState} from "../types/game";
+import { LogIn, LogOut, RefreshCw, RotateCcw, UserCheck, Volume2, VolumeX} from "lucide-react";
 
 interface SettingsPanelProps {
 state: PlayerState;
 session: AccountSession | null;
 sessionNotice?: string | null;
-theme: ThemeMode;
 soundEnabled: boolean;
-onToggleTheme: () => void;
 onToggleSound: () => void;
 onRerollSpiritRoot: () => string;
 onSwitchPath: (pathId: CultivationPathId) => string;
@@ -23,9 +21,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 state,
 session,
 sessionNotice = null,
-theme,
 soundEnabled,
-onToggleTheme,
 onToggleSound,
 onRerollSpiritRoot,
 onSwitchPath,
@@ -125,26 +121,9 @@ className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] text-xs font-
 <div className="p-5 bg-[#FAF7F0] dark:bg-[#191B1E] border border-stone-900/10 dark:border-stone-100/10 rounded-lg space-y-4">
 <div className="flex items-center justify-between border-b border-stone-900/10 dark:border-stone-100/10 pb-3">
 <h3 className="text-sm font-semibold">偏好设置</h3>
-<span className="text-xs text-stone-500 dark:text-stone-400">素笺 / 玄墨 · 雅音</span>
+<span className="text-xs text-stone-500 dark:text-stone-400">雅音</span>
 </div>
 <div className="flex items-center gap-3">
-<button
-type="button"
-onClick={onToggleTheme}
-className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] text-xs border border-stone-900/15 dark:border-stone-100/15 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 transition-colors whitespace-nowrap"
->
-{theme === "light" ? (
-<>
-<Moon className="w-3.5 h-3.5" />
-玄墨夜色
-</>
-) : (
-<>
-<Sun className="w-3.5 h-3.5" />
-素笺宣纸
-</>
-)}
-</button>
 <button
 type="button"
 onClick={onToggleSound}

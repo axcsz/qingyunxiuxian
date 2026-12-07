@@ -313,6 +313,8 @@ export default function App() {
     <div className="min-h-screen flex flex-col">
       {/* Strict 3-Zone Top Navigation Bar (Desktop) / Compact Top Bar (Mobile) */}
       <TopBar
+        theme={theme}
+        onToggleTheme={toggleTheme}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         canBreakthrough={derived.canBreakthrough}
@@ -417,9 +419,7 @@ export default function App() {
               state={gameState}
               session={accountSession}
               sessionNotice={sessionNotice}
-              theme={theme}
               soundEnabled={soundEnabled}
-              onToggleTheme={toggleTheme}
               onToggleSound={() => setSoundEnabled((s) => !s)}
               onRerollSpiritRoot={handleRerollSpiritRoot}
               onSwitchPath={handleSwitchPath}
