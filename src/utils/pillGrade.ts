@@ -5,7 +5,8 @@
 // 品质在炼成时掷出（见 pillQuality.ts rollPillQuality）。
 // 丹纹（2026-12-08 恢复，仅成品极品丹）：纹数 = 品数（1品一纹 … 9品九纹），
 // 由品阶直接推导，不存档；成品极品丹显示“9品·极品·九纹”，下/中/上品不显示，配方卡不显示。
-import type { PillQuality, SpiritRootRarity } from "../types/game";
+import type { HerbYears, PillQuality, SpiritRootRarity } from "../types/game";
+import { herbGradeLabel } from "./herbGrade";
 
 export type { PillQuality };
 
@@ -62,10 +63,12 @@ export function pillDanwenLabel(grade: number): string {
   return DANWEN_LABELS[grade - 1];
 }
 
-/** 物品行通用：丹药显示“X品·品质”，灵草/矿石等其余物品仍显示原品级。 */
+/** 物品行通用：丹药显示“X品·品质”，灵草显示“年份·等级”（如“十年·1级”），矿石等其余物品仍显示原品级。 */
 export function itemGradeLabel(
-  item: { category: string; grade?: number; rarity: SpiritRootRarity },
+  item: { category: string; grade?: number; rarity: SpiritRootRarity; herbYears?: HerbYears; herbLevel?: number },
   quality?: PillQuality
 ): string {
-  return item.category === "pill" ? pillGradeLabel(item, quality) : item.rarity;
+  if (item.category === "pill") return pillGradeLabel(item, quality);
+  if (item.category === "herb") return herbGradeLabel(item);
+  return item.rarity;
 }

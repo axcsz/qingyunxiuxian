@@ -9,6 +9,7 @@ import {
 import { GearSlot, PillQuality, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
 import { itemGradeLabel, pillGradeOf, pillGradeOnlyLabel } from "../utils/pillGrade";
+import { herbGradeLabel } from "../utils/herbGrade";
 import { FURNACE_TIERS } from "../utils/pillQuality";
 import { compareGearByTier, compareItems, compareRecipes } from "../utils/listSort";
 import { BagPanel } from "./BagPanel";
@@ -305,7 +306,10 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                 const unlocked = state.realmIndex >= garden.minRealmIndex;
                 const canGather = unlocked && state.spiritStones >= garden.stoneCost;
                 const herbNames = garden.herbs
-                  .map((h) => ITEMS_CATALOG[h.itemId]?.name)
+                  .map((h) => {
+                    const it = ITEMS_CATALOG[h.itemId];
+                    return it ? `${it.name}（${herbGradeLabel(it)}）` : "";
+                  })
                   .filter(Boolean)
                   .join("、");
                 return (
@@ -413,7 +417,8 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                                 : "text-[#A32C24] dark:text-[#E06C5E]"
                             }`}
                           >
-                            {item?.name} {owned}/{ing.count}
+                            {item?.name}
+                            {item?.category === "herb" ? `（${herbGradeLabel(item)}）` : ""} {owned}/{ing.count}
                           </span>
                         );
                       })}

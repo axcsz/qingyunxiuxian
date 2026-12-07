@@ -3,6 +3,7 @@ import { ITEMS_CATALOG, REALM_STAGES } from "../data/cultivationData";
 import { PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
 import { compareItems } from "../utils/listSort";
+import { herbGradeLabel } from "../utils/herbGrade";
 import { Compass, Gift, Heart, MessageCircle, Swords } from "lucide-react";
 
 interface CompanionPanelProps {
@@ -281,7 +282,8 @@ export const CompanionPanel: React.FC<CompanionPanelProps> = ({
                         value={item.id}
                         className="bg-[#FAF7F0] dark:bg-[#191B1E]"
                       >
-                        {item.name} (余 {state.inventory[item.id]})
+                        {item.name}
+                        {item.category === "herb" ? `（${herbGradeLabel(item)}）` : ""} (余 {state.inventory[item.id]})
                       </option>
                     ))}
                   </select>

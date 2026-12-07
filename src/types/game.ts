@@ -92,6 +92,9 @@ export interface CombatBuffDef {
 /** 丹药品质：下/中/上/极品。炼成时掷出（见 pillQuality.ts），行囊按品质分开存放。 */
 export type PillQuality = "下品" | "中品" | "上品" | "极品";
 
+/** 灵草年份（小说标准）：十年/百年/千年/万年/十万年，年份越久药力越强。 */
+export type HerbYears = "十年" | "百年" | "千年" | "万年" | "十万年";
+
 export interface GameItem {
   id: string;
   name: string;
@@ -99,6 +102,10 @@ export interface GameItem {
   rarity: SpiritRootRarity;
   /** 丹药显式品阶 1–9（不填时由 rarity 映射：凡=1…仙=6；7–9 品丹须填，如 DY053–056）。 */
   grade?: number;
+  /** 灵草年份（小说标准）：十年/百年/千年/万年/十万年；仅灵草填。 */
+  herbYears?: HerbYears;
+  /** 灵草等级 1–9 级（1 级=炼气……9 级=渡劫）；表格品阶 1–6 品对应 1–6 级，7–9 品丹主药按丹方品阶（如造化果 9 级）。 */
+  herbLevel?: number;
   description: string;
   effectText: string;
   sourceHint?: string;

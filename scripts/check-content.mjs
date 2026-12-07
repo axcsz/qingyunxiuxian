@@ -449,6 +449,26 @@ for (const monId of ["mon_ys004", "mon_ys005"]) {
   check(!!m && m.includes('"core_dunang"'), `毒囊掉落: ${monId}`);
 }
 
+// ---------- 4b. 灵草年份与等级（小说标准，2026-12-08） ----------
+// 表格品阶 1–6 品对应 1–6 级；7–9 品丹主药按丹方品阶（造化果 9、金髓芝 7、渡厄花 7）；
+// 年份：表格“年份/规格”≤50 年→十年、100 年→百年，名字/描述带年份的以名字为准（千年灵芝/万年玄玉芝/千年山参）。
+console.log("\n[灵草年份与等级]");
+const HERB_YEARS = ["十年", "百年", "千年", "万年", "十万年"];
+const herbBlocks = [...itemSec.matchAll(/  (\w+): \{\s*\n([\s\S]*?)\n  \},/g)].map((m) => m[2]);
+const herbEntries = herbBlocks.filter((b) => field(b, "category") === "herb");
+check(herbEntries.length === 64, "灵草总数 64 味", `实得 ${herbEntries.length}`);
+const HERB_LEVEL_OVERRIDE = { herb_zaohuaguo: 9, herb_jinsuizhi: 7, herb_duehua: 7 };
+for (const h of herbEntries) {
+  const id = field(h, "id");
+  const nm = field(h, "name");
+  check(HERB_YEARS.includes(field(h, "herbYears")), `灵草年份五档之一: ${nm}`, `${field(h, "herbYears")}`);
+  const lv = field(h, "herbLevel");
+  check(Number.isInteger(lv) && lv >= 1 && lv <= 9, `灵草等级 1–9: ${nm}`, `${lv}`);
+  if (id in HERB_LEVEL_OVERRIDE) {
+    check(lv === HERB_LEVEL_OVERRIDE[id], `7–9 品丹主药按丹方品阶: ${nm}`, `${lv}`);
+  }
+}
+
 
 // ---------- 5. 灵宝 / 法装 / 地点（表格导入） ----------
 console.log("\n[灵宝 / 法装 / 地点]");

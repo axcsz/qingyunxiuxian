@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/gameCalculations.test.ts tests/security.test.ts tests/pillQuality.test.ts tests/encounterRandom.test.ts tests/placeAtlas.test.ts tests/tierLabel.test.ts tests/fivePills.test.ts tests/pillGrade.test.ts"
+    "test": "tsx --test tests/gameCalculations.test.ts tests/security.test.ts tests/pillQuality.test.ts tests/encounterRandom.test.ts tests/placeAtlas.test.ts tests/tierLabel.test.ts tests/fivePills.test.ts tests/pillGrade.test.ts tests/herbGrade.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
