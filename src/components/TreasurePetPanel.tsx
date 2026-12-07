@@ -4,7 +4,7 @@ import {
   SPIRIT_PETS_CATALOG,
   SPIRIT_TREASURES_CATALOG,
 } from "../data/cultivationData";
-import { PlayerState } from "../types/game";
+import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP } from "../types/game";
 import { Gem, PawPrint, Sparkles, Shield, Swords } from "lucide-react";
 
 interface TreasurePetPanelProps {
@@ -113,6 +113,11 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
             </button>
           </div>
 
+          {/* Artifact Tier Ladder */}
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+            器阶：{ARTIFACT_TIER_ORDER.join(" → ")}（传说：先天灵宝 · 先天至宝 · 混沌至宝）；强化上限（重）：{ARTIFACT_TIER_ORDER.map((t) => `${t}+${ARTIFACT_TIER_REFINE_CAP[t]}`).join(" · ")}。灵宝重数靠重复寻获提升，不设上限，此表仅为器阶本身的强化上限。
+          </p>
+
           {/* Treasure List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {SPIRIT_TREASURES_CATALOG.map((def) => {
@@ -139,7 +144,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className={`font-semibold ${RARITY_COLOR[def.rarity]}`}>
-                        {def.rarity} · {def.category}
+                        {def.tier} · {def.category}
                       </span>
                       <span className="font-num text-stone-500 dark:text-stone-400">
                         {owned ? `${owned.level} 重${owned.equipped ? " · 佩戴中" : ""}` : "尚未寻获"}

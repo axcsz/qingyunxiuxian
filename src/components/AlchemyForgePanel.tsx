@@ -543,7 +543,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                       <>
                         <div className="text-sm font-semibold truncate">{eq.name}</div>
                         <div className="text-xs text-[#2D5A4C] dark:text-[#6EC2A3] font-num">
-                          {eq.rarity} · {eq.level} 重
+                          {eq.tier} · {eq.level} 重
                         </div>
                       </>
                     ) : (
@@ -585,7 +585,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
-                          {SLOT_LABELS[def.slot]} · {def.rarity}
+                          {SLOT_LABELS[def.slot]} · {def.tier}
                         </span>
                         <span className="font-num text-stone-500 dark:text-stone-400">
                           {owned.level} 重 {owned.equipped ? "· 已穿戴" : ""}
@@ -736,7 +736,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                       <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                         <span>{SLOT_LABELS[gear.slot]}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#A32C24] dark:text-[#E06C5E]">{gear.rarity}</span>
+                        <span className="text-[#A32C24] dark:text-[#E06C5E]">{gear.tier}</span>
                         {alreadyOwned && (
                           <>
                             <span aria-hidden="true">·</span>

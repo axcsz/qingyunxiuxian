@@ -147,6 +147,8 @@ export interface DharmaGearDef {
   name: string;
   slot: GearSlot;
   rarity: TreasureRarity;
+  /** 法装器阶（小说 ladder），与灵宝同一套等阶。 */
+  tier: ArtifactTier;
   description: string;
   baseAttack: number;
   baseDefense: number;
@@ -214,10 +216,49 @@ export interface ArtifactState {
 
 export type TreasureRarity = "凡品" | "灵品" | "宝品" | "地品" | "天品" | "仙品";
 
+// 法宝器阶（小说 ladder）：法器 → 灵器 → 法宝 → 灵宝 → 仙器 → 神器 → 圣器 → 道器。
+// 表格法宝总表只给到仙器；神器及以上目前没有物品，先搭梯子、只作定义与展示。
+export type ArtifactTier = "法器" | "灵器" | "法宝" | "灵宝" | "仙器" | "神器" | "圣器" | "道器";
+
+// 传说阶（只作定义与展示，不参与强化上限表）：先天灵宝、先天至宝、混沌至宝。
+// 另有后天/先天之分：先天之宝生而带道韵，同阶强于后天；本游戏暂不分先天/后天。
+export type LegendaryArtifactTier = "先天灵宝" | "先天至宝" | "混沌至宝";
+
+export const ARTIFACT_TIER_ORDER: ArtifactTier[] = [
+  "法器", "灵器", "法宝", "灵宝", "仙器", "神器", "圣器", "道器",
+];
+
+// 器阶与品级对应（表格导入口径：法器→凡品、灵器→灵品、法宝→宝品、灵宝→地品、仙器→天品；
+// 仙品为仙器中顶级，故亦属仙器）。
+export const ARTIFACT_TIER_BY_RARITY: Record<TreasureRarity, ArtifactTier> = {
+  "凡品": "法器",
+  "灵品": "灵器",
+  "宝品": "法宝",
+  "地品": "灵宝",
+  "天品": "仙器",
+  "仙品": "仙器",
+};
+
+// 强化上限（重数上限）：表格只给到仙器+12（法器+3、灵器+5、法宝+7、灵宝+9、仙器+12），
+// 神器+15、圣器+18、道器+21 是按 +3 递进续的，不是表格原文。
+// 仅作常量与展示；游戏灵宝自带等级系统（重复掉落升级，基础 +35%/级）不设上限，此表不强制执行。
+export const ARTIFACT_TIER_REFINE_CAP: Record<ArtifactTier, number> = {
+  "法器": 3,
+  "灵器": 5,
+  "法宝": 7,
+  "灵宝": 9,
+  "仙器": 12,
+  "神器": 15,
+  "圣器": 18,
+  "道器": 21,
+};
+
 export interface SpiritTreasureDef {
   id: string;
   name: string;
   rarity: TreasureRarity;
+  /** 法宝器阶（小说 ladder），由表格品阶映射；显示时用器阶名。 */
+  tier: ArtifactTier;
   category: "攻伐" | "护道" | "聚灵" | "气运";
   description: string;
   baseAttack: number;

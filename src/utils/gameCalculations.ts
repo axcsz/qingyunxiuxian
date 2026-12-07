@@ -13,6 +13,7 @@ import {
   ActiveFortune,
   AncientRuinDef,
   AncientRuinResult,
+  ArtifactTier,
   BattleReport,
   CultivationPathDef,
   GearSlot,
@@ -63,7 +64,7 @@ export interface DerivedStats {
   meridianTotalLevels: number;
   equippedGearCount: number;
   equippedGearBySlot: Partial<
-    Record<GearSlot, { gearId: string; name: string; level: number; rarity: string }>
+    Record<GearSlot, { gearId: string; name: string; level: number; rarity: string; tier: ArtifactTier }>
   >;
   gearStats: {
     attack: number;
@@ -220,6 +221,7 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
       name: def.name,
       level: owned.level,
       rarity: def.rarity,
+      tier: def.tier,
     };
     const scale = 1 + (owned.level - 1) * 0.25;
     gearAtk += Math.round(def.baseAttack * scale);

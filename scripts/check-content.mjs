@@ -314,6 +314,8 @@ check(treasures.length === 48, "灵宝总数 48 件（原 7 + 表格 41；法装
 const trIds = new Set();
 const trNames = new Set();
 const VALID_RARITY = ["凡品", "灵品", "宝品", "地品", "天品", "仙品"];
+const VALID_TIERS = ["法器", "灵器", "法宝", "灵宝", "仙器", "神器", "圣器", "道器"];
+const TIER_BY_RARITY = { "凡品": "法器", "灵品": "灵器", "宝品": "法宝", "地品": "灵宝", "天品": "仙器", "仙品": "仙器" };
 for (const t of treasures) {
   const id = field(t, "id");
   const nm = field(t, "name");
@@ -321,6 +323,8 @@ for (const t of treasures) {
   check(!trNames.has(nm), `灵宝名无重复: ${nm}`);
   trIds.add(id); trNames.add(nm);
   check(VALID_RARITY.includes(field(t, "rarity")), `灵宝品级合法: ${nm}`, field(t, "rarity"));
+  check(VALID_TIERS.includes(field(t, "tier")), `灵宝器阶合法: ${nm}`, field(t, "tier"));
+  check(field(t, "tier") === TIER_BY_RARITY[field(t, "rarity")], `灵宝器阶与品级对应: ${nm}`, `${field(t, "tier")} / ${field(t, "rarity")}`);
   check(["攻伐", "护道", "聚灵", "气运"].includes(field(t, "category")), `灵宝分类合法: ${nm}`, field(t, "category"));
 }
 // 抽奖权重须覆盖全部灵宝（否则新灵宝永远抽不到）
@@ -338,6 +342,8 @@ for (const g of gears) {
   gearIds.add(id);
   check(["robe", "boots", "pendant", "crown"].includes(field(g, "slot")), `法装槽位合法: ${id}`, field(g, "slot"));
   check(VALID_RARITY.includes(field(g, "rarity")), `法装品级合法: ${id}`, field(g, "rarity"));
+  check(VALID_TIERS.includes(field(g, "tier")), `法装器阶合法: ${id}`, field(g, "tier"));
+  check(field(g, "tier") === TIER_BY_RARITY[field(g, "rarity")], `法装器阶与品级对应: ${id}`, `${field(g, "tier")} / ${field(g, "rarity")}`);
   check(typeof field(g, "price") === "number" && field(g, "price") > 0, `法装有售价: ${id}`);
 }
 const plSec = section("PLACES_CATALOG");
