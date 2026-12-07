@@ -1,0 +1,20 @@
+name = "moyuan-xiantu"
+main = "worker/index.ts"
+compatibility_date = "2025-03-01"
+# __CUSTOM_DOMAIN_ROUTES__
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "moyuan-xiantu-db"
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "__KV_NAMESPACE_ID__"
