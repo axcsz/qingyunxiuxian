@@ -1,0 +1,558 @@
+export type ThemeMode = "light" | "dark";
+
+export type RaceId = "human" | "demon_beast" | "fiend";
+
+export interface RaceDef {
+  id: RaceId;
+  name: string;
+  tagline: string;
+  description: string;
+  qiBonusPct: number;
+  attackBonusPct: number;
+  hpBonusPct: number;
+  lifespanBonus: number;
+  alchemyBonus: number;
+  insightBonus: number;
+  tribulationBonus: number;
+  stoneBonusPct: number;
+  petAttackBonusPct: number;
+}
+
+export type CultivationPathId = "sword" | "zither" | "array" | "talisman" | "alchemy" | "body";
+
+export interface CultivationPathDef {
+  id: CultivationPathId;
+  name: string;
+  title: string;
+  description: string;
+  artifactName: string;
+  artifactType: ArtifactState["type"];
+  attackBonusPct: number;
+  defenseBonusPct: number;
+  hpBonusPct: number;
+  qiBonusPct: number;
+  critBonusPct: number;
+  alchemyBonus: number;
+  pillEffectBonusPct: number;
+  tribulationBonus: number;
+  affinityBonusPct: number;
+  caveArrayMult: number;
+  stoneBonusPct: number;
+  insightBonus: number;
+  lifespanBonus: number;
+}
+
+export type SpiritRootRarity = "凡品" | "灵品" | "宝品" | "地品" | "天品";
+
+export interface SpiritRoot {
+  id: string;
+  name: string;
+  rarity: SpiritRootRarity;
+  elements: string[];
+  qiMultiplier: number;
+  tribulationBonus: number;
+  insightBonus: number;
+  description: string;
+}
+
+export interface RealmStage {
+  index: number;
+  major: string;
+  minor: string;
+  tier: number;
+  requiredCultivation: number;
+  lifespanGain: number;
+  maxHpBonus: number;
+  attackBonus: number;
+  defenseBonus: number;
+  baseTribulationRate: number;
+  isMajorBreakthrough: boolean;
+  thunderCount: 0 | 3 | 6 | 9;
+}
+
+export type ItemCategory = "herb" | "ore" | "pill" | "gift" | "core";
+
+export interface GameItem {
+  id: string;
+  name: string;
+  category: ItemCategory;
+  rarity: SpiritRootRarity;
+  description: string;
+  effectText: string;
+  sourceHint?: string;
+  cultivationGain?: number;
+  /** 第 7 步：丹药修为 = 当前阶 required × cultivationPct（旧固定 cultivationGain 不再用于结算，仅作参考）。 */
+  cultivationPct?: number;
+  hpRestore?: number;
+  tribulationBoost?: number;
+  tribulationTier?: number;
+  affinityBoost?: number;
+  insightBoost?: number;
+  lifespanBoost?: number;
+  price: number;
+}
+
+export interface AlchemyRecipe {
+  id: string;
+  pillId: string;
+  name: string;
+  rarity: SpiritRootRarity;
+  minAlchemyLevel: number;
+  baseSuccessRate: number;
+  ingredients: { itemId: string; count: number }[];
+  spiritStoneCost: number;
+  description: string;
+}
+
+export interface HerbGardenDef {
+  id: string;
+  name: string;
+  regionLabel: string;
+  minRealmIndex: number;
+  stoneCost: number;
+  yieldMin: number;
+  yieldMax: number;
+  herbs: { itemId: string; weight: number }[];
+  description: string;
+}
+
+export type GearSlot = "robe" | "boots" | "pendant" | "crown";
+
+export interface DharmaGearDef {
+  id: string;
+  name: string;
+  slot: GearSlot;
+  rarity: TreasureRarity;
+  description: string;
+  baseAttack: number;
+  baseDefense: number;
+  baseHp: number;
+  qiBonusPct: number;
+  critBonusPct: number;
+  alchemyBonus: number;
+  stoneBonusPct: number;
+  tribulationBonus: number;
+  price: number;
+}
+
+export interface OwnedGear {
+  gearId: string;
+  level: number;
+  equipped: boolean;
+}
+
+export interface AncientRuinDef {
+  id: string;
+  name: string;
+  eraLabel: string;
+  minRealmIndex: number;
+  realmRequirementLabel: string;
+  exploreStoneCost: number;
+  guardianName: string;
+  guardianHp: number;
+  guardianAttack: number;
+  guardianDefense: number;
+  herbPool: string[];
+  gearPool: string[];
+  loreSummary: string;
+  description: string;
+}
+
+export interface AncientRuinProgress {
+  progress: number;
+  clears: number;
+}
+
+export interface AncientRuinResult {
+  ruinName: string;
+  actionLabel: string;
+  success: boolean;
+  progressAdded: number;
+  currentProgress: number;
+  vaultOpened: boolean;
+  events: string[];
+  cultivationGained: number;
+  stonesGained: number;
+  insightGained: number;
+  drops: string[];
+  gearFound: string | null;
+}
+
+export interface ArtifactState {
+  name: string;
+  type: "飞剑" | "玉佩" | "古琴" | "墨鼎" | "星盘" | "灵符" | "战印";
+  tierIndex: number;
+  level: number;
+  attackBonus: number;
+  defenseBonus: number;
+  tribulationWard: number;
+}
+
+export type TreasureRarity = "凡品" | "灵品" | "宝品" | "地品" | "天品" | "仙品";
+
+export interface SpiritTreasureDef {
+  id: string;
+  name: string;
+  rarity: TreasureRarity;
+  category: "攻伐" | "护道" | "聚灵" | "气运";
+  description: string;
+  baseAttack: number;
+  baseDefense: number;
+  baseHp: number;
+  qiBonusPct: number;
+  tribulationBonus: number;
+}
+
+export interface OwnedTreasure {
+  treasureId: string;
+  level: number;
+  equipped: boolean;
+}
+
+export interface SpiritPetDef {
+  id: string;
+  name: string;
+  rarity: SpiritRootRarity;
+  element: string;
+  title: string;
+  description: string;
+  skillName: string;
+  baseAttack: number;
+  baseHp: number;
+  qiBonusPct: number;
+  critBonusPct: number;
+  /** 第 7 步：灵宠攻击随境界缩放份额——追击伤害下限 = 境界 attackBonus × realmAttackShare × 等级系数。 */
+  realmAttackShare: number;
+}
+
+export interface OwnedPet {
+  petId: string;
+  level: number;
+  exp: number;
+  active: boolean;
+}
+
+export interface MonsterDef {
+  id: string;
+  name: string;
+  realmLabel: string;
+  recommendedTier: number;
+  region: string;
+  hp: number;
+  attack: number;
+  defense: number;
+  cultivationReward: number;
+  stoneReward: number;
+  dropItems: { itemId: string; chance: number }[];
+  petDropId?: string;
+  petDropChance?: number;
+  description: string;
+}
+
+export type SectAlignment = "正道" | "丹道" | "隐修" | "魔道" | "天机" | "妖道" | "符道" | "禅武";
+
+export interface SectDef {
+  id: string;
+  name: string;
+  alignment: SectAlignment;
+  motto: string;
+  bonusText: string;
+  specialty?: string;
+  qiBonus: number;
+  alchemyBonus: number;
+  tribulationBonus: number;
+  affinityBonus: number;
+  attackBonusPct?: number;
+  stoneBonusPct?: number;
+  techniques: {
+    id: string;
+    name: string;
+    costContribution: number;
+    qiMultiplierAdd: number;
+    attackAdd: number;
+    description: string;
+  }[];
+}
+
+export type CompanionBuffType = "qi" | "attack" | "alchemy" | "stones" | "tribulation";
+
+export interface CompanionDef {
+  id: string;
+  name: string;
+  title: string;
+  sect: string;
+  raceLabel?: string;
+  pathLabel?: string;
+  personality: string;
+  bio: string;
+  favoredCategory: ItemCategory;
+  buffType: CompanionBuffType;
+  buffName: string;
+  buffDescription: string;
+}
+
+export interface CompanionRelation {
+  companionId: string;
+  affinity: number;
+  realmIndex: number;
+  isDaoPartner: boolean;
+  lastMood: string;
+  history: { role: "player" | "companion"; text: string }[];
+}
+
+export interface EncounterChoice {
+  label: string;
+  riskHint: string;
+  outcomeText: string;
+  cultivationDelta: number;
+  spiritStonesDelta: number;
+  hpDelta: number;
+  insightDelta: number;
+  karmaDelta: number;
+  rewardType: "none" | "herb" | "ore" | "pill" | "affinity" | "core";
+  rewardName?: string;
+}
+
+export interface ActiveEncounter {
+  id: string;
+  title: string;
+  region: string;
+  narrative: string;
+  choices: EncounterChoice[];
+  /** 境界分池：仅当玩家境界下标 >= 此值才进入抽取池；缺省为 0（全境界可遇） */
+  minRealmIndex?: number;
+  /** 境界分池上限；缺省不限 */
+  maxRealmIndex?: number;
+  /** 一次性奇遇：结算后记入 PlayerState.seenEncounters，不再抽取 */
+  once?: boolean;
+}
+
+/** 飞升结局分支选项（第 8 步：仅最终节点 main_018 携带；三选一，选定后锁定）。 */
+export interface MainStoryEndingChoice {
+  id: string;
+  label: string;
+  /** 结局称号：领取后记入 PlayerState.mainStoryEnding，在主线卡片展示。 */
+  endingTitle: string;
+  text: string;
+  rewardStones: number;
+  rewardInsight: number;
+  rewardType: EncounterChoice["rewardType"];
+  rewardName?: string;
+}
+
+/** 仙途主线节点（极简主线：目标 + 奖励，按 order 顺序串联；奖励发放复用奇遇的按名匹配物品逻辑） */
+export interface MainStoryNode {
+  id: string;
+  order: number;
+  chapter: string;
+  title: string;
+  region: string;
+  objective: string;
+  narrative: string;
+  minRealmIndex: number;
+  requiresSect: boolean;
+  /** 第 7 步：主线修为 = 目标阶 required × rewardCultivationPct（单节点 5%–18%，见 simulation-report.md §11.3）。 */
+  rewardCultivationPct: number;
+  rewardStones: number;
+  rewardInsight: number;
+  rewardType: EncounterChoice["rewardType"];
+  rewardName?: string;
+  /** 第 8 步：仅最终节点携带；有此字段的节点必须三选一领取，见 handleClaimMainStory。 */
+  choices?: MainStoryEndingChoice[];
+}
+
+export interface BattleReport {
+  monsterName: string;
+  victory: boolean;
+  rounds: string[];
+  cultivationGained: number;
+  stonesGained: number;
+  drops: string[];
+  hpRemaining: number;
+}
+
+export interface SecretRealmDef {
+  id: string;
+  name: string;
+  realmRequirementLabel: string;
+  minRealmIndex: number;
+  entryCostStones: number;
+  guardianName: string;
+  guardianHp: number;
+  guardianAttack: number;
+  guardianDefense: number;
+  rewardStonesMin: number;
+  rewardStonesMax: number;
+  /** 第 7 步：秘境修为 = 自身打坐 rewardCultivationSeconds 秒的等值修为（按打坐速率缩放，见 §11.3）。 */
+  rewardCultivationSeconds: number;
+  rewardInsight: number;
+  dropPool: { itemId: string; chance: number }[];
+  treasureChance: number;
+  petDropId?: string;
+  petDropChance?: number;
+  description: string;
+}
+
+export interface SecretRealmResult {
+  realmName: string;
+  victory: boolean;
+  events: string[];
+  cultivationGained: number;
+  stonesGained: number;
+  insightGained: number;
+  drops: string[];
+  treasureFound: string | null;
+  petCaptured: string | null;
+}
+
+export type TrialGroundId = "demon_tower" | "thunder_abyss" | "illusion_realm" | "chaos_battlefield";
+
+export interface TrialGroundDef {
+  id: TrialGroundId;
+  name: string;
+  subtitle: string;
+  unlockRequirementText: string;
+  minRealmIndex: number;
+  status: "open" | "reserved";
+  rewardHighlight: string;
+  description: string;
+}
+
+export interface ChronicleEntry {
+  id: string;
+  yearText: string;
+  category:
+    | "修行"
+    | "奇遇"
+    | "渡劫"
+    | "丹器"
+    | "宗门"
+    | "道侣"
+    | "讨伐"
+    | "灵宝"
+    | "闯塔"
+    | "经脉"
+    | "占卜"
+    | "秘境"
+    | "试炼"
+    | "采药"
+    | "遗址"
+    | "主线";
+  text: string;
+}
+
+export interface TowerFloorDef {
+  floor: number;
+  name: string;
+  guardianName: string;
+  realmLabel: string;
+  hp: number;
+  attack: number;
+  defense: number;
+  firstClearStones: number;
+  firstClearCultivation: number;
+  firstClearItemId?: string;
+  firstClearTreasure?: boolean;
+  sweepStones: number;
+  sweepCultivation: number;
+  description: string;
+}
+
+export interface MeridianDef {
+  id: string;
+  name: string;
+  acupoint: string;
+  maxLevel: number;
+  description: string;
+  attackPerLevel: number;
+  defensePerLevel: number;
+  hpPerLevel: number;
+  qiBonusPctPerLevel: number;
+  critPctPerLevel: number;
+  alchemyBonusPerLevel: number;
+  stoneBonusPctPerLevel: number;
+  tribulationPerLevel: number;
+}
+
+export interface ActiveFortune {
+  id: string;
+  hexagram: string;
+  title: string;
+  effectText: string;
+  qiBonusPct: number;
+  attackBonusPct: number;
+  stoneBonusPct: number;
+  alchemyBonus: number;
+  tribulationBonus: number;
+  expiresAt: number;
+}
+
+export interface AccountSession {
+  username: string;
+  token: string;
+  lastSyncedAt: number | null;
+  expiresAt?: number;
+}
+
+export interface PlayerState {
+  initialized: boolean;
+  name: string;
+  race: RaceId;
+  cultivationPath: CultivationPathId;
+  spiritRoot: SpiritRoot;
+  gachaDrawsLeft: number;
+  realmIndex: number;
+  cultivation: number;
+  hp: number;
+  maxHp: number;
+  attack: number;
+  defense: number;
+  insight: number;
+  luck: number;
+  karma: number;
+  ageYears: number;
+  maxLifespan: number;
+  spiritStones: number;
+  caveArrayLevel: number;
+  isMeditating: boolean;
+  autoHunt: boolean;
+  selectedMonsterId: string;
+  alchemyLevel: number;
+  alchemyExp: number;
+  sectId: string | null;
+  sectContribution: number;
+  sectRankIndex: number;
+  learnedTechniques: string[];
+  artifact: ArtifactState;
+  gear?: Record<string, OwnedGear>;
+  treasures: Record<string, OwnedTreasure>;
+  pets: Record<string, OwnedPet>;
+  inventory: Record<string, number>;
+  companionProfiles: Record<string, CompanionDef>;
+  companions: Record<string, CompanionRelation>;
+  tribulationPillArmed: boolean;
+  currentRegion: string;
+  towerFloor: number;
+  lastTowerSweepAt: number;
+  trialFloors?: Record<string, number>;
+  lastTrialSweepAt?: Record<string, number>;
+  lastSecretRealmAt?: number;
+  secretRealmClears?: Record<string, number>;
+  lastGatherAt?: number;
+  ancientRuins?: Record<string, AncientRuinProgress>;
+  lastRuinAt?: number;
+  meridians: Record<string, number>;
+  activeFortune: ActiveFortune | null;
+  lastDivinationAt: number;
+  /** 上一次结算奇遇的时间戳（奇遇 90 秒冷却，复用占卜 lastDivinationAt 的同款机制） */
+  lastEncounterAt?: number;
+  /** 已触发过的一次性奇遇标题（ActiveEncounter.once） */
+  seenEncounters?: string[];
+  /** 已领取奖励的主线节点 id（MAIN_STORY_NODES） */
+  mainStoryClaimed?: string[];
+  /** 第 8 步：飞升结局选择（MainStoryEndingChoice.id），选定后锁定，不可更改。 */
+  mainStoryEnding?: string;
+  /** 第 8 步：主线通关标记（最终节点领取后置 true）。 */
+  mainStoryCompleted?: boolean;
+  chronicles: ChronicleEntry[];
+}
