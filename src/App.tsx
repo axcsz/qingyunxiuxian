@@ -99,9 +99,11 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY) ?? localStorage.getItem(LEGACY_THEME_KEY);
-      return saved === "dark" ? "dark" : "light";
+      // 无保存记录时默认玄墨（深色水墨），与开局界面截图的设计一致；右上角仍可切回素笺。
+      if (saved === "dark" || saved === "light") return saved;
+      return "dark";
     } catch {
-      return "light";
+      return "dark";
     }
   });
 
