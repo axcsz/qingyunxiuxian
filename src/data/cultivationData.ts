@@ -3520,6 +3520,29 @@ export const REGIONS = [
   "天机仙坊",
 ] as const;
 
+// 历练地界境界门槛：按境界开放，最低门槛为筑基期（太古剑冢）；
+// 青岚山脉为开局地界，炼气期即可前往。
+export const REGION_REALM_GATES: Record<string, { minTier: number; minRealm: string }> = {
+  "青岚山脉": { minTier: 1, minRealm: "炼气期" },
+  "太古剑冢": { minTier: 2, minRealm: "筑基期" },
+  "云梦泽畔": { minTier: 3, minRealm: "金丹期" },
+  "幽冥古墟": { minTier: 4, minRealm: "元婴期" },
+  "天机仙坊": { minTier: 5, minRealm: "化神期" },
+};
+
+export function regionUnlocked(region: string, tier: number): boolean {
+  return tier >= (REGION_REALM_GATES[region]?.minTier ?? 1);
+}
+
+// 该境界能前往的最远地界（旧档地界超限时回落用）。
+export function highestUnlockedRegion(tier: number): string {
+  let best: string = REGIONS[0];
+  for (const region of REGIONS) {
+    if (regionUnlocked(region, tier)) best = region;
+  }
+  return best;
+}
+
 export const LOCAL_ENCOUNTERS: Omit<ActiveEncounter, "id">[] = [
   {
     title: "松下古碑闻剑吟",

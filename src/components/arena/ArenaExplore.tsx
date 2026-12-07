@@ -3,6 +3,7 @@ import {
   LOCAL_ENCOUNTERS,
   MAIN_STORY_NODES,
   MONSTERS_CATALOG,
+  REGION_REALM_GATES,
   REGIONS,
 } from "../../data/cultivationData";
 import {
@@ -15,6 +16,7 @@ import {
 import type { DerivedStats } from "../../utils/gameCalculations";
 import {
   Compass,
+  Lock,
   Pause,
   Play,
   Sparkles,
@@ -139,20 +141,29 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {REGIONS.map((region) => (
-              <button
-                key={region}
-                type="button"
-                onClick={() => onChangeRegion(region)}
-                className={`px-3 py-1.5 min-h-[34px] text-xs rounded-sm border transition-colors whitespace-nowrap ${
-                  state.currentRegion === region
-                    ? "bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 border-transparent font-medium"
-                    : "border-stone-900/15 dark:border-stone-100/15 text-stone-700 dark:text-stone-300 hover:bg-stone-900/5 dark:hover:bg-stone-100/5"
-                }`}
-              >
-                {region}
-              </button>
-            ))}
+            {REGIONS.map((region) => {
+              const gate = REGION_REALM_GATES[region] ?? { minTier: 1, minRealm: "炼气期" };
+              const unlocked = derived.currentRealm.tier >= gate.minTier;
+              const isCurrent = state.currentRegion === region;
+              return (
+                <button
+                  key={region}
+                  type="button"
+                  disabled={!unlocked}
+                  title={unlocked ? undefined : `需达到${gate.minRealm}方可前往`}
+                  onClick={() => onChangeRegion(region)}
+                  className={`px-3 py-1.5 min-h-[34px] text-xs rounded-sm border transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isCurrent
+                      ? "bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 border-transparent font-medium"
+                      : "border-stone-900/15 dark:border-stone-100/15 text-stone-700 dark:text-stone-300 hover:bg-stone-900/5 dark:hover:bg-stone-100/5"
+                  }`}
+                >
+                  {!unlocked && <Lock className="w-3 h-3 inline-block mr-1 -mt-0.5" />}
+                  {region}
+                  {!unlocked && <span> · 需{gate.minRealm}</span>}
+                </button>
+              );
+            })}
           </div>
         </div>
 

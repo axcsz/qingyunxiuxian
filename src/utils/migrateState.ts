@@ -1,4 +1,10 @@
-import { COMPANIONS_CATALOG, REALM_STAGES } from "../data/cultivationData";
+import {
+  COMPANIONS_CATALOG,
+  REALM_STAGES,
+  REGIONS,
+  highestUnlockedRegion,
+  regionUnlocked,
+} from "../data/cultivationData";
 import { CAVE_ARRAY_MAX_LEVEL, MAX_ALCHEMY_LEVEL } from "./gameCalculations";
 import { CompanionDef, CompanionRelation, PlayerState } from "../types/game";
 
@@ -58,11 +64,19 @@ export function migrateState(parsed: PlayerState): PlayerState {
   );
   const cultivationCap = (REALM_STAGES[clampedRealmIndex]?.requiredCultivation ?? 0) * 1.25;
 
+  // 历练地界境界门槛：旧档若停留在当前境界去不了的地界，回落到能去的最远地界。
+  const currentTier = REALM_STAGES[clampedRealmIndex]?.tier ?? 1;
+  const rawRegion = typeof parsed.currentRegion === "string" ? parsed.currentRegion : REGIONS[0];
+  const currentRegion = regionUnlocked(rawRegion, currentTier)
+    ? rawRegion
+    : highestUnlockedRegion(currentTier);
+
   return {
     ...parsed,
     race: parsed.race ?? "human",
     cultivationPath: parsed.cultivationPath ?? "sword",
     realmIndex: clampedRealmIndex,
+    currentRegion,
     cultivation: Math.min(Math.max(0, parsed.cultivation ?? 0), cultivationCap),
     isMeditating: (parsed.isMeditating ?? true) && !Boolean(parsed.autoHunt),
     // 第 7 步：洞府阵法上限 50 阶、丹道上限 30 级，旧档超限向下钳制（加成/成率本身亦有上限兜底）。

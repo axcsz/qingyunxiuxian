@@ -11,6 +11,7 @@ import { SectPanel } from "./components/SectPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TreasurePetPanel } from "./components/TreasurePetPanel";
 import { TribulationModal } from "./components/TribulationModal";
+import { REALM_STAGES, regionUnlocked } from "./data/cultivationData";
 
 import {
   ActiveEncounter,
@@ -366,7 +367,13 @@ export default function App() {
               derived={derived}
               lastBattle={lastBattle}
               onChangeRegion={(region) =>
-                setGameState((prev) => (prev ? { ...prev, currentRegion: region } : prev))
+                setGameState((prev) => {
+                  if (!prev) return prev;
+                  const tier = (REALM_STAGES[prev.realmIndex] ?? REALM_STAGES[0]).tier;
+                  return regionUnlocked(region, tier)
+                    ? { ...prev, currentRegion: region }
+                    : prev;
+                })
               }
               onSelectMonster={(monsterId) =>
                 setGameState((prev) => (prev ? { ...prev, selectedMonsterId: monsterId } : prev))
