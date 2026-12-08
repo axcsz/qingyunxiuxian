@@ -23,6 +23,7 @@ import {
   capCultivationToRealm,
   computeDerivedStats,
   cultivationPillCooldownMs,
+  isLifespanExhausted,
   meditationSecondsCultivation,
   PILL_TOXICITY_BLOCK_THRESHOLD,
   realmScaledCultivation,
@@ -36,6 +37,7 @@ import {
   takePillQuality,
 } from "../utils/pillQuality";
 import type { PillQuality } from "../types/game";
+import { MAX_PET_LEVEL } from "../types/game";
 import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
@@ -183,7 +185,22 @@ export const handleResolveEncounter = (ctx: HandlerCtx,
   return `${choice.outcomeText}${itemNote}`;
 };
 
-export const handleManualMeditate = (ctx: HandlerCtx, ) => {
+/** 手动引灵吐纳冷却（审计 1-M4 / 1-M6）：10 秒一次，且与 tick 同走修为上限。 */
+export const MANUAL_MEDITATE_COOLDOWN_MS = 10_000;
+
+export const handleManualMeditate = (ctx: HandlerCtx): string => {
+  // 1-M4：挂机与打坐互斥——挂机中手动吐纳会绕过互斥拿双份收益，直接拒绝。
+  if (ctx.state.autoHunt) return "挂机历练中无法手动吐纳，请先停止挂机。";
+  // 1-M3：寿元已尽时冻结一切修为来源。
+  if (isLifespanExhausted(ctx.state, ctx.derived.isInfiniteLifespan)) {
+    return "寿元已尽，法力枯竭，需先服丹续命或兵解转世。";
+  }
+  // 1-M6：手动打坐无冷却可连点刷——10 秒一次，杜绝连点倍率。
+  const now = Date.now();
+  const waitMs = MANUAL_MEDITATE_COOLDOWN_MS - (now - (ctx.state.lastManualMeditateAt ?? 0));
+  if (waitMs > 0) {
+    return `气息未匀，请于 ${Math.ceil(waitMs / 1000)} 秒后再行引灵吐纳。`;
+  }
   inkAudio.playChime(440, 0.18, 0.04);
   const gain = Math.round(ctx.derived.qiPerSecond * 4);
   ctx.setGameState((prev) => {
@@ -193,8 +210,10 @@ export const handleManualMeditate = (ctx: HandlerCtx, ) => {
     return {
       ...prev,
       cultivation: Math.min(cap, prev.cultivation + gain),
+      lastManualMeditateAt: now,
     };
   });
+  return `引灵吐纳，修为 +${gain}。`;
 };
 
 export const handleUpgradeCaveArray = (ctx: HandlerCtx, ): string => {
@@ -283,6 +302,10 @@ export const handleUseItem = (
     : undefined;
   if (item.petLevelUp && !activePetEntry) {
     return "需先有出战灵宠，方可服下化形丹。";
+  }
+  // 审计 6-高-2 / 3-L4：灵宠阶数封顶 9 阶，已到顶时不消耗丹药。
+  if (item.petLevelUp && activePetEntry && activePetEntry.level >= MAX_PET_LEVEL) {
+    return `出战灵宠已至 ${MAX_PET_LEVEL} 阶极致，化形丹无从再化。`;
   }
   // 根骨气血上限 +30% 已满时：塑骨/淬骨拒绝服用不消耗；洗髓丹仍做灵根提升、跳过气血部分。
   const curBonusHp = Math.min(30, state.bonusMaxHpPct ?? 0);
@@ -448,6 +471,13 @@ export const handleUseItem = (
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5：写时以最新 state 复核服丹冷却，同快照双调不重复生效。
+    if (
+      isCultivationPill &&
+      cultivationPillCooldownMs(usePillGrade) - (now - (prev.lastCultivationPillAt ?? 0)) > 0
+    ) {
+      return prev;
+    }
     const d = computeDerivedStats(prev);
     const nextInv = { ...prev.inventory };
     nextInv[itemId] = Math.max(0, (nextInv[itemId] ?? 0) - 1);
@@ -467,7 +497,7 @@ export const handleUseItem = (
     const nextPets = { ...prev.pets };
     if (item.petLevelUp && activePetEntry) {
       const key = Object.keys(prev.pets ?? {}).find((k) => prev.pets[k].active);
-      if (key) nextPets[key] = { ...prev.pets[key], level: prev.pets[key].level + 1 };
+      if (key) nextPets[key] = { ...prev.pets[key], level: Math.min(MAX_PET_LEVEL, prev.pets[key].level + 1) };
     }
     return withChronicle(
       {
@@ -709,6 +739,9 @@ export const handleClaimMainStory = (ctx: HandlerCtx, nodeId: string, choiceId?:
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5：写时以最新 state 复核，同快照双调不重复发奖（旧快照读不出已领）。
+    if ((prev.mainStoryClaimed ?? []).includes(nodeId)) return prev;
+    if (node.choices && prev.mainStoryEnding) return prev;
     const nextInventory = { ...prev.inventory };
     if (matched) {
       nextInventory[matched.id] = (nextInventory[matched.id] ?? 0) + 1;

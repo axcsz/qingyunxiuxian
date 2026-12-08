@@ -16,21 +16,29 @@ export const handleJoinSect = (ctx: HandlerCtx, sectId: string): { success: bool
   // 审计 3-L14：拜入入口只在未入宗门时展示；handler 侧复核，入宗后不再重复拜入/重复发放入门贡献。
   // 审计 4-中-12：拜入须返回明确成功/失败结果供界面显示（旧实现返回 void，操作后无任何反馈）。
   if (ctx.state.sectId) return { success: false, message: "已拜入宗门，须先辞别当前宗门方可改投他门。" };
+  // 审计 3-M3：入门贡献每宗仅首次，反复拜入/辞别不再白嫖（辞别本就会清空贡献，但已学功法保留）。
+  const rewardedBefore = (ctx.state.sectJoinRewarded ?? []).includes(sectId);
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    const rewarded = (prev.sectJoinRewarded ?? []).includes(sectId);
+    const nextRewarded = rewarded ? (prev.sectJoinRewarded ?? []) : [...(prev.sectJoinRewarded ?? []), sectId];
     return withChronicle(
       {
         ...prev,
         sectId,
         sectRankIndex: 0,
-        sectContribution: prev.sectContribution + 40,
+        sectContribution: prev.sectContribution + (rewarded ? 0 : 40),
+        sectJoinRewarded: nextRewarded,
       },
       "宗门",
-      `拜入【${sect.name}】，获赐记名弟子玉牌与 40 点初阶贡献。`
+      `拜入【${sect.name}】，获赐记名弟子玉牌${rewarded ? "（入门贡献每宗仅首赐）" : "与 40 点初阶贡献"}。`
     );
   });
   inkAudio.playPentatonicAscend();
-  return { success: true, message: `拜入【${sect.name}】，获赐记名弟子玉牌与 40 点初阶贡献。` };
+  return {
+    success: true,
+    message: `拜入【${sect.name}】，获赐记名弟子玉牌${rewardedBefore ? "（入门贡献每宗仅首赐，此次无新增）" : "与 40 点初阶贡献"}。`,
+  };
 };
 
 export const handleLeaveSect = (ctx: HandlerCtx, ): { success: boolean; message: string } => {
@@ -47,15 +55,24 @@ export const handleLeaveSect = (ctx: HandlerCtx, ): { success: boolean; message:
         sectContribution: 0,
       },
       "宗门",
-      "你交还宗门玉牌，再度成为自由散修。"
+      "你交还宗门玉牌，再度成为自由散修（已修宗门功法仍归己有，不随辞别清空）。"
     );
   });
-  return { success: true, message: "你交还宗门玉牌，再度成为自由散修。" };
+  return { success: true, message: "你交还宗门玉牌，再度成为自由散修（已修宗门功法仍归己有，不随辞别清空）。" };
 };
+
+/** 宗门庶务冷却（审计 2-中-9 / 3-M1：原无冷却，几分钟可刷满 500,000 贡献的顶阶功法）。 */
+export const SECT_TASK_COOLDOWN_MS = 60_000;
 
 export const handleSectTask = (ctx: HandlerCtx, ): string => {
   // 审计 3-M1：宗门庶务须已拜入宗门方可接取（不再只靠“入宗后才展示按钮”防误操作）。
   if (!ctx.state.sectId) return "尚未拜入宗门，无法接取宗门庶务。";
+  // 审计 2-中-9 / 3-M1：庶务加 60 秒冷却，贡献-价格按“约每秒 1 点”重新对齐。
+  const now = Date.now();
+  const waitMs = SECT_TASK_COOLDOWN_MS - (now - (ctx.state.lastSectTaskAt ?? 0));
+  if (waitMs > 0) {
+    return `宗门庶务刚毕，须调息 ${Math.ceil(waitMs / 1000)} 秒方可再领。`;
+  }
   // 表格假设灵石与贡献 1:1，但功法价是表格原价（80–500,000），固定 35–95/次
   // 需数千次任务才能换顶阶功法。改为按境界档位平方缩放：同境界功法约需
   // 数十至两百次任务（化神 rank4：95×25=2375/次，诛仙剑诀 500,000 约 211 次）。
@@ -73,6 +90,8 @@ export const handleSectTask = (ctx: HandlerCtx, ): string => {
   }。`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5 同口径：写时以最新 state 复核冷却，同快照双调不重复发奖。
+    if (SECT_TASK_COOLDOWN_MS - (now - (prev.lastSectTaskAt ?? 0)) > 0) return prev;
     const nextInv = { ...prev.inventory };
     if (bonusHerbId) {
       nextInv[bonusHerbId] = (nextInv[bonusHerbId] ?? 0) + 1;
@@ -83,6 +102,7 @@ export const handleSectTask = (ctx: HandlerCtx, ): string => {
         sectContribution: prev.sectContribution + contribGain,
         spiritStones: prev.spiritStones + stoneGain,
         inventory: nextInv,
+        lastSectTaskAt: now,
       },
       "宗门",
       msg,

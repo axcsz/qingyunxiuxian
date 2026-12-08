@@ -316,6 +316,10 @@ export const ARTIFACT_TIER_INDEX_REFINE_CAP: readonly number[] = [3, 5, 7, 9, 12
 /** 灵宝重数上限 +9（表格口径；温养与重复寻获升重皆受此限，抽宝/秘境/试炼所得亦然）。 */
 export const MAX_TREASURE_LEVEL = 9;
 
+/** 灵宠阶数上限 9 阶（审计 6-高-2 / 3-L4）：喂养与化形丹升级皆封顶，
+ *  与灵宝 +9、灵草 1–9 级同口径。旧档超限灵宠不回溯钳制（同 E 批口径），但不可再升。 */
+export const MAX_PET_LEVEL = 9;
+
 export interface SpiritTreasureDef {
   id: string;
   name: string;
@@ -719,6 +723,14 @@ export interface PlayerState {
   lastDivinationAt: number;
   /** 上一次结算奇遇的时间戳（奇遇 90 秒冷却，复用占卜 lastDivinationAt 的同款机制） */
   lastEncounterAt?: number;
+  /** 上次手动引灵吐纳时间戳（审计 1-M4/1-M6：手动吐纳带 10 秒冷却，挂机中拒绝）。 */
+  lastManualMeditateAt?: number;
+  /** 上次领取宗门庶务的时间戳（审计 2-中-9 / 3-M1：庶务冷却） */
+  lastSectTaskAt?: number;
+  /** 上次道友互动（切磋/双修/论道）的时间戳（审计 3-M2：互动冷却） */
+  lastCompanionInteractAt?: number;
+  /** 已领过入门贡献的宗门 id（审计 3-M3：入门贡献每宗仅首次，杜绝循环拜入白嫖） */
+  sectJoinRewarded?: string[];
   /** 已触发过的一次性奇遇标题（ActiveEncounter.once） */
   seenEncounters?: string[];
   /** 已领取奖励的主线节点 id（MAIN_STORY_NODES） */

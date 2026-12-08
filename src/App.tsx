@@ -12,6 +12,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { TreasurePetPanel } from "./components/TreasurePetPanel";
 import { TribulationModal } from "./components/TribulationModal";
 import { REALM_STAGES, regionUnlocked } from "./data/cultivationData";
+import { isLifespanExhausted } from "./utils/gameCalculations";
 
 import {
   ActiveEncounter,
@@ -115,6 +116,8 @@ export default function App() {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("chronicle");
   const [showTribulation, setShowTribulation] = useState(false);
+  // 6-R1：坐化弹窗可关闭（默认弹出），关闭后由顶部悬浮条随时唤回；寿元在 useGameState 中已冻结。
+  const [reincarnationDismissed, setReincarnationDismissed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [mobileStatsExpanded, setMobileStatsExpanded] = useState(false);
 
@@ -142,6 +145,13 @@ export default function App() {
     },
     onCloseAccountModal: () => setShowAccountModal(false),
   });
+
+  const lifespanExhausted = Boolean(
+    gameState && derived && isLifespanExhausted(gameState, derived.isInfiniteLifespan)
+  );
+  useEffect(() => {
+    if (!lifespanExhausted) setReincarnationDismissed(false);
+  }, [lifespanExhausted]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -523,8 +533,18 @@ export default function App() {
         />
       )}
 
+      {/* 6-R1：关闭弹窗后的悬浮条，随时唤回续命/转世入口 */}
+      {lifespanExhausted && reincarnationDismissed && (
+        <button
+          type="button"
+          onClick={() => setReincarnationDismissed(false)}
+          className="fixed top-2 left-1/2 -translate-x-1/2 z-40 rounded-full bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 px-4 py-2 text-xs shadow-lg hover:opacity-90"
+        >
+          大限已至 · {Math.floor(gameState.ageYears)} / {gameState.maxLifespan} 年 —— 点此服丹续命或兵解转世
+        </button>
+      )}
       {/* Lifespan Exhausted / Reincarnation Modal */}
-      {!derived.isInfiniteLifespan && gameState.ageYears >= gameState.maxLifespan && (
+      {lifespanExhausted && !reincarnationDismissed && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#F6F2E9] dark:bg-[#191B1E] border border-[#A32C24]/40 dark:border-[#C84B3C]/40 rounded-lg p-6 space-y-5 shadow-2xl">
             <div className="space-y-1.5 border-b border-stone-900/10 dark:border-stone-100/10 pb-3">
@@ -563,6 +583,13 @@ export default function App() {
                 className="w-full py-2.5 text-xs font-medium bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 rounded-md hover:opacity-90"
               >
                 兵解转世 · 携 {Math.max(120, Math.floor(gameState.spiritStones * 0.5) + 100)} 灵石重修
+              </button>
+              <button
+                type="button"
+                onClick={() => setReincarnationDismissed(true)}
+                className="w-full py-2 text-[11px] text-stone-500 dark:text-stone-400 underline underline-offset-2"
+              >
+                稍后再议（寿元已冻结，不会继续流逝）
               </button>
             </div>
           </div>

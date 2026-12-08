@@ -214,8 +214,22 @@ describe("战斗回合上限与胜负收益", () => {
     assert.equal(report.cultivationGained, wolf.cultivationReward);
   });
 
-  it("怪物战斗败场：修为为奖励的 15%，灵石为 0", () => {
+  // 审计 1-M2（2026-12-08）：败场原给 15% 修为，手动连点约打坐 32 倍；改为败场 0。
+  it("怪物战斗败场：修为 0、灵石 0", () => {
     const s = weakState();
+    const d = computeDerivedStats(s);
+    const boss = [...MONSTERS_CATALOG].sort((a, b) => b.attack - a.attack)[0];
+    const { report } = simulateMonsterBattle(s, d, boss);
+    assert.equal(report.victory, false);
+    assert.equal(report.cultivationGained, 0);
+    assert.equal(report.stonesGained, 0);
+  });
+
+  // 6-低-12：12 回合未分胜负的平局保留 15% 补偿（与败场区分）。
+  it("怪物战斗平局：修为保留 15% 补偿、灵石 0", () => {
+    const s = weakState();
+    // 混沌凤凰攻击 132250，撑过 12 回合需气血 > 12×攻击。
+    s.hp = 2_000_000;
     const d = computeDerivedStats(s);
     const boss = [...MONSTERS_CATALOG].sort((a, b) => b.attack - a.attack)[0];
     const { report } = simulateMonsterBattle(s, d, boss);

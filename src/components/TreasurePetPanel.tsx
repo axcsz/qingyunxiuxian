@@ -6,7 +6,7 @@ import {
   SPIRIT_TREASURES_CATALOG,
   maxDrawableTreasureTier,
 } from "../data/cultivationData";
-import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP, MAX_TREASURE_LEVEL } from "../types/game";
+import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP, MAX_PET_LEVEL, MAX_TREASURE_LEVEL } from "../types/game";
 import { comparePets, compareTreasures } from "../utils/listSort";
 import { Gem, PawPrint, Sparkles, Shield, Swords } from "lucide-react";
 
@@ -219,6 +219,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[...SPIRIT_PETS_CATALOG].sort(comparePets).map((def) => {
               const owned = (state.pets ?? {})[def.id];
+              const atCap = Boolean(owned && owned.level >= MAX_PET_LEVEL);
               const scale = owned ? 1 + (owned.level - 1) * 0.28 : 1;
               const petAtk = Math.round(def.baseAttack * scale);
               const petHp = Math.round(def.baseHp * scale);
@@ -243,7 +244,9 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                       </span>
                       <span className="font-num text-stone-500 dark:text-stone-400">
                         {owned
-                          ? `${owned.level} 阶 (${owned.exp}/${nextExp})${owned.active ? " · 出战中" : ""}`
+                          ? atCap
+                            ? `${owned.level} 阶 · 已至极致${owned.active ? " · 出战中" : ""}`
+                            : `${owned.level} 阶 (${owned.exp}/${nextExp})${owned.active ? " · 出战中" : ""}`
                           : "野外或灵契可获"}
                       </span>
                     </div>
@@ -284,7 +287,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
 
                         <button
                           type="button"
-                          disabled={beastCores <= 0}
+                          disabled={atCap || beastCores <= 0}
                           onClick={() => setNotice(onFeedPet(def.id, "core_beast"))}
                           className="px-3 py-2 min-h-[38px] text-xs border border-stone-900/20 dark:border-stone-100/20 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 disabled:opacity-35 font-num"
                         >
@@ -294,6 +297,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                         {thunderCores > 0 && (
                           <button
                             type="button"
+                            disabled={atCap}
                             onClick={() => setNotice(onFeedPet(def.id, "core_thunder"))}
                             className="px-3 py-2 min-h-[38px] text-xs border border-stone-900/20 dark:border-stone-100/20 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 font-num"
                           >
@@ -304,6 +308,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                         {dewGrass > 0 && (
                           <button
                             type="button"
+                            disabled={atCap}
                             onClick={() => setNotice(onFeedPet(def.id, "herb_dewgrass"))}
                             className="px-3 py-2 min-h-[38px] text-xs border border-stone-900/20 dark:border-stone-100/20 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 font-num"
                           >
@@ -312,7 +317,9 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                         )}
                       </div>
                       <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                        可喂食：{ITEMS_CATALOG.core_beast.name}(+45经验)、{ITEMS_CATALOG.core_thunder.name}(+140经验)、{ITEMS_CATALOG.herb_dewgrass.name}(+15经验)
+                        {atCap
+                          ? `已至 ${MAX_PET_LEVEL} 阶极致，无需再喂灵材。`
+                          : `可喂食：${ITEMS_CATALOG.core_beast.name}(+45经验)、${ITEMS_CATALOG.core_thunder.name}(+140经验)、${ITEMS_CATALOG.herb_dewgrass.name}(+15经验)`}
                       </div>
                     </div>
                   )}

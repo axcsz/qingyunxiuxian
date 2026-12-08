@@ -17,6 +17,7 @@ import {
 import {
   AncientRuinResult,
   BattleReport,
+  MAX_PET_LEVEL,
   MAX_TREASURE_LEVEL,
   PlayerState,
   SecretRealmResult,
@@ -25,6 +26,7 @@ import {
 import {
   capCultivationToRealm,
   capSweepCultivation,
+  capSweepStones,
   computeDerivedStats,
   simulateAncientRuinAction,
   simulateMonsterBattle,
@@ -254,7 +256,12 @@ export const handleSummonPet = (ctx: HandlerCtx, ): string => {
           ? pool[1]
           : pool[0];
 
-  const already = Boolean(ctx.state.pets[chosen.id]);
+  const curPet = ctx.state.pets[chosen.id];
+  const already = Boolean(curPet);
+  // 审计 6-高-2 / 3-L4：召唤同族同样会加经验并升级，到顶后不再消耗灵石与内丹。
+  if (curPet && curPet.level >= MAX_PET_LEVEL) {
+    return `灵契召出的【${chosen.name}】已至 ${MAX_PET_LEVEL} 阶极致，此番未耗灵石与内丹。`;
+  }
   const msg = already
     ? `灵契召出同族【${chosen.name}】，化作精纯灵气助其经验 +80！`
     : `契约阵成，喜得灵宠【${chosen.rarity} · ${chosen.name}】相随！`;
@@ -270,9 +277,11 @@ export const handleSummonPet = (ctx: HandlerCtx, ): string => {
           exp: 0,
           active: Object.values(prev.pets).every((p) => !p.active),
         };
-    while (nextPet.exp >= nextPet.level * 100) {
+    while (nextPet.level < MAX_PET_LEVEL && nextPet.exp >= nextPet.level * 100) {
       nextPet = { ...nextPet, exp: nextPet.exp - nextPet.level * 100, level: nextPet.level + 1 };
     }
+    // 到顶后经验清零（同喂养口径，避免经验无意义累积）。
+    if (nextPet.level >= MAX_PET_LEVEL) nextPet = { ...nextPet, exp: 0 };
 
     return withChronicle(
       {
@@ -316,20 +325,29 @@ export const handleFeedPet = (ctx: HandlerCtx,
 ): string => {
   const def = SPIRIT_PETS_CATALOG.find((p) => p.id === petId);
   const owned = ctx.state.pets[petId];
-  if (!def || !owned || (ctx.state.inventory[foodId] ?? 0) <= 0) return "灵材不足。";
+  if (!def || !owned) return "灵材不足。";
+  // 审计 6-高-2 / 3-L4：灵宠阶数封顶 9 阶；到顶后不再消耗灵材、亦不再累积经验。
+  if (owned.level >= MAX_PET_LEVEL) {
+    return `【${def.name}】已至 ${MAX_PET_LEVEL} 阶极致，再喂灵材亦无进益。`;
+  }
+  if ((ctx.state.inventory[foodId] ?? 0) <= 0) return "灵材不足。";
 
   const expMap = { herb_dewgrass: 15, core_beast: 45, core_thunder: 140 };
   const expGain = expMap[foodId];
   let nextExp = owned.exp + expGain;
   let nextLevel = owned.level;
-  while (nextExp >= nextLevel * 100) {
+  while (nextLevel < MAX_PET_LEVEL && nextExp >= nextLevel * 100) {
     nextExp -= nextLevel * 100;
     nextLevel += 1;
   }
+  // 到顶后经验清零：上限级无需再攒经验，也避开 pets.*.exp 的存档上限口径。
+  if (nextLevel >= MAX_PET_LEVEL) nextExp = 0;
 
   const leveledUp = nextLevel > owned.level;
   const msg = leveledUp
-    ? `【${def.name}】吞服${ITEMS_CATALOG[foodId].name}后周身妖光大盛，晋入 ${nextLevel} 阶！`
+    ? `【${def.name}】吞服${ITEMS_CATALOG[foodId].name}后周身妖光大盛，晋入 ${nextLevel} 阶${
+        nextLevel >= MAX_PET_LEVEL ? "，已至极致" : ""
+      }！`
     : `喂养【${def.name}】${ITEMS_CATALOG[foodId].name}，灵宠经验 +${expGain}。`;
 
   ctx.setGameState((prev) => {
@@ -402,6 +420,8 @@ export const handleExploreAncientRuin = (ctx: HandlerCtx,
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5：写时以最新 state 复核冷却，同快照双调不重复发奖。
+    if (ANCIENT_RUIN_COOLDOWN_MS - (now - (prev.lastRuinAt ?? 0)) > 0) return prev;
     const nextInv = { ...prev.inventory };
     for (const id of droppedItemIds) {
       nextInv[id] = (nextInv[id] ?? 0) + 1;
@@ -505,6 +525,8 @@ export const handleExploreSecretRealm = (ctx: HandlerCtx,
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5：写时以最新 state 复核冷却，同快照双调不重复发奖。
+    if (SECRET_REALM_COOLDOWN_MS - (now - (prev.lastSecretRealmAt ?? 0)) > 0) return prev;
     const nextInv = { ...prev.inventory };
     for (const id of droppedItemIds) {
       nextInv[id] = (nextInv[id] ?? 0) + 1;
@@ -722,6 +744,8 @@ export const handleSweepTrial = (ctx: HandlerCtx, groundId: TrialGroundId): stri
     totalCult += def.sweepCultivation;
   }
   const cappedCult = capSweepCultivation(totalCult);
+  // 审计 6-低-16 / 2-低-12：灵石侧原先不封顶（真仙约 100/秒），改为与修为同口径单次上限。
+  const cappedStones = capSweepStones(totalStones);
   // 实际入账（受境界 1.25 倍上限约束；已满时为 0，消息与 chronicle 不虚报）
   const realmCap =
     (REALM_STAGES[ctx.state.realmIndex]?.requiredCultivation ?? 0) * 1.25;
@@ -730,14 +754,19 @@ export const handleSweepTrial = (ctx: HandlerCtx, groundId: TrialGroundId): stri
     Math.min(realmCap, ctx.state.cultivation + cappedCult) - ctx.state.cultivation
   );
 
-  const msg = `一键扫荡${groundDef.name}前 ${cleared} 层，收获灵石 +${totalStones}、修为 +${actualCult}！`;
+  const msg = `一键扫荡${groundDef.name}前 ${cleared} 层，收获灵石 +${cappedStones}、修为 +${actualCult}！`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5：写时以最新 state 复核冷却，同快照双调不重复发奖。
+    const prevLastAt =
+      prev.lastTrialSweepAt?.[groundId] ??
+      (groundId === "demon_tower" ? prev.lastTowerSweepAt ?? 0 : 0);
+    if (300_000 - (now - prevLastAt) > 0) return prev;
     const prevRealmCap =
       (REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0) * 1.25;
     const updated: PlayerState = {
       ...prev,
-      spiritStones: prev.spiritStones + totalStones,
+      spiritStones: prev.spiritStones + cappedStones,
       cultivation: Math.min(prevRealmCap, prev.cultivation + cappedCult),
       lastTowerSweepAt: groundId === "demon_tower" ? now : prev.lastTowerSweepAt,
       lastTrialSweepAt: {

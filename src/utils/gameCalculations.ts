@@ -153,6 +153,19 @@ export function capSweepCultivation(totalCultivation: number): number {
   return Math.min(SWEEP_CULTIVATION_CAP, totalCultivation);
 }
 
+/** 扫荡单次灵石上限：与修为同口径（6-低-16 / 2-低-12），防高塔连刷把灵石水龙头开到约 100/秒。 */
+export const SWEEP_STONES_CAP = SWEEP_CULTIVATION_CAP;
+
+/** 把扫荡累计灵石钳制到单次上限。 */
+export function capSweepStones(totalStones: number): number {
+  return Math.min(SWEEP_STONES_CAP, totalStones);
+}
+
+/** 寿元是否已耗尽（审计 1-M3 / 6-R1：寿尽后冻结时间，只留续命/转世入口）。 */
+export function isLifespanExhausted(state: PlayerState, isInfiniteLifespan: boolean): boolean {
+  return !isInfiniteLifespan && state.ageYears >= state.maxLifespan;
+}
+
 /** 把修为钳制到当前境界 required×1.25（打坐/挂机/扫荡共用，防跨境囤积）。 */
 export function capCultivationToRealm(cultivation: number, requiredCultivation: number): number {
   return Math.min(requiredCultivation * 1.25, cultivation);
@@ -824,9 +837,13 @@ export function simulateMonsterBattle(
       monsterName: monster.name,
       victory,
       rounds,
+      // 审计 1-M2：败场原先也给 15% 修为，手动连点约打坐 32 倍；改为败场 0。
+      // 12 回合未分胜负的平局保留 15% 补偿（6-低-12 既有口径）。
       cultivationGained: victory
         ? monster.cultivationReward
-        : Math.round(monster.cultivationReward * 0.15),
+        : playerHp > 0
+          ? Math.round(monster.cultivationReward * 0.15)
+          : 0,
       stonesGained: victory ? Math.round(monster.stoneReward * stoneBonusMult) : 0,
       drops,
       hpRemaining: Math.max(10, playerHp),

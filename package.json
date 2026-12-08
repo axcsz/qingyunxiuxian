@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/gameCalculations.test.ts tests/security.test.ts tests/pillQuality.test.ts tests/encounterRandom.test.ts tests/placeAtlas.test.ts tests/tierLabel.test.ts tests/fivePills.test.ts tests/pillGrade.test.ts tests/herbGrade.test.ts tests/pillLimits.test.ts tests/handlerPreconditions.test.ts tests/feedbackState.test.ts tests/refineTreasureCaps.test.ts tests/gachaRealmFilter.test.ts tests/workerSaveRejection.test.ts tests/workerRateLimitRace.test.ts tests/realmCultivationCap.test.ts"
+    "test": "tsx --test tests/gameCalculations.test.ts tests/security.test.ts tests/pillQuality.test.ts tests/encounterRandom.test.ts tests/placeAtlas.test.ts tests/tierLabel.test.ts tests/fivePills.test.ts tests/pillGrade.test.ts tests/herbGrade.test.ts tests/pillLimits.test.ts tests/handlerPreconditions.test.ts tests/feedbackState.test.ts tests/refineTreasureCaps.test.ts tests/gachaRealmFilter.test.ts tests/workerSaveRejection.test.ts tests/workerRateLimitRace.test.ts tests/realmCultivationCap.test.ts tests/petLevelCap.test.ts tests/m2346.test.ts tests/nWriteRecheck.test.ts tests/mSect.test.ts tests/sectJoinReward.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

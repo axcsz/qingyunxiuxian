@@ -179,6 +179,12 @@ export function migrateState(parsed: PlayerState): PlayerState {
     bonusMaxHpPct: Math.min(30, Math.max(0, parsed.bonusMaxHpPct ?? 0)),
     lastDivinationAt: parsed.lastDivinationAt ?? 0,
     lastEncounterAt: parsed.lastEncounterAt ?? 0,
+    lastManualMeditateAt: parsed.lastManualMeditateAt ?? 0,
+    lastSectTaskAt: parsed.lastSectTaskAt ?? 0,
+    lastCompanionInteractAt: parsed.lastCompanionInteractAt ?? 0,
+    sectJoinRewarded: Array.isArray(parsed.sectJoinRewarded)
+      ? parsed.sectJoinRewarded.filter((x): x is string => typeof x === "string")
+      : [],
     seenEncounters: parsed.seenEncounters ?? [],
     mainStoryClaimed: parsed.mainStoryClaimed ?? [],
     mainStoryEnding: parsed.mainStoryEnding,

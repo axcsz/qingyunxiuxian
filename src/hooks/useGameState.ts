@@ -14,7 +14,11 @@ import {
   RaceId,
   SpiritRoot,
 } from "../types/game";
-import { computeDerivedStats, simulateMonsterBattle } from "../utils/gameCalculations";
+import {
+  computeDerivedStats,
+  isLifespanExhausted,
+  simulateMonsterBattle,
+} from "../utils/gameCalculations";
 import { withChronicle } from "../utils/chronicle";
 import { migrateState } from "../utils/migrateState";
 import {
@@ -349,6 +353,9 @@ useEffect(() => {
     setGameState((prev) => {
       if (!prev) return prev;
       const d = computeDerivedStats(prev);
+      // 审计 1-M3 / 6-R1：寿元耗尽后冻结时间——年龄、修为、丹毒衰减与战斗增益到期一并停，
+      // 只留坐化弹窗的续命/兵解入口，避免"死后仍能刷"与转世继承膨胀。
+      if (isLifespanExhausted(prev, d.isInfiniteLifespan)) return prev;
       const nextAgeYears = d.isInfiniteLifespan
         ? prev.ageYears
         : prev.ageYears + LIFESPAN_YEARS_PER_SECOND;
@@ -411,6 +418,8 @@ useEffect(() => {
     setGameState((prev) => {
       if (!prev || !prev.autoHunt) return prev;
       const d = computeDerivedStats(prev);
+      // 审计 1-M3：寿元耗尽后挂机一并冻结（不再结算战斗、掉落与结识）。
+      if (isLifespanExhausted(prev, d.isInfiniteLifespan)) return prev;
       const monster =
         MONSTERS_CATALOG.find((m) => m.id === prev.selectedMonsterId) ?? MONSTERS_CATALOG[0];
       const { report, itemIdsDropped, petCapturedId } = simulateMonsterBattle(

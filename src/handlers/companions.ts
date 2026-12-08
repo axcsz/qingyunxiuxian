@@ -13,6 +13,13 @@ import { capCultivationToRealm } from "../utils/gameCalculations";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
 
+/** 道友互动（切磋/双修/论道）共享冷却（审计 3-M2：原无冷却无消耗可无限刷）。 */
+export const COMPANION_INTERACT_COOLDOWN_MS = 30_000;
+
+/** 互动冷却剩余毫秒（≤0 表示可互动）。 */
+const companionCooldownRemaining = (lastAt: number | undefined, now: number): number =>
+  COMPANION_INTERACT_COOLDOWN_MS - (now - (lastAt ?? 0));
+
 export const handleSeekCompanion = (ctx: HandlerCtx, ): string => {
   if (ctx.state.spiritStones < 35) return "灵石不足 35 枚。";
   const existingProfiles = ctx.state.companionProfiles ?? {};
@@ -130,6 +137,12 @@ export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): strin
   const comp = ctx.state.companionProfiles?.[companionId];
   // 审计 3-L14：无此道友时给明确反馈（原返回空串，界面无任何提示）。
   if (!comp) return "未寻得该道友。";
+  // 审计 3-M2：切磋/双修/论道共享 30 秒互动冷却。
+  const interactNow = Date.now();
+  const interactWait = companionCooldownRemaining(ctx.state.lastCompanionInteractAt, interactNow);
+  if (interactWait > 0) {
+    return `道友间互动刚毕，须调息 ${Math.ceil(interactWait / 1000)} 秒方可再叙。`;
+  }
   const rel = ctx.state.companions[companionId];
   const curCompRealm = rel?.realmIndex ?? 0;
   const canCompLevelUp =
@@ -146,6 +159,8 @@ export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): strin
   }`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5 同口径：写时复核互动冷却，同快照双调不重复发奖。
+    if (companionCooldownRemaining(prev.lastCompanionInteractAt, interactNow) > 0) return prev;
     const prevRel = prev.companions[companionId];
     return withChronicle(
       {
@@ -156,6 +171,7 @@ export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): strin
           REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
         ),
         insight: prev.insight + 1,
+        lastCompanionInteractAt: interactNow,
         companions: {
           ...prev.companions,
           [companionId]: {
@@ -178,6 +194,12 @@ export const handleCoCultivate = (ctx: HandlerCtx, companionId: string): string 
   const comp = ctx.state.companionProfiles?.[companionId];
   // 审计 3-L14：无此道友时给明确反馈（原返回空串）。
   if (!comp) return "未寻得该道友。";
+  // 审计 3-M2：与切磋/论道共享互动冷却。
+  const interactNow = Date.now();
+  const interactWait = companionCooldownRemaining(ctx.state.lastCompanionInteractAt, interactNow);
+  if (interactWait > 0) {
+    return `道友间互动刚毕，须调息 ${Math.ceil(interactWait / 1000)} 秒方可再叙。`;
+  }
   const rel = ctx.state.companions[companionId];
   // 审计 3-M2：双修须羁绊 ≥ 80（UI 按钮在羁绊 < 80 时禁用，handler 侧复核；冷却另批）。
   const affinity = rel?.affinity ?? 0;
@@ -192,13 +214,15 @@ export const handleCoCultivate = (ctx: HandlerCtx, companionId: string): string 
   const nextCompStage = REALM_STAGES[nextCompRealmIdx];
 
   const cultGain = 140 + ctx.derived.currentRealm.tier * 75;
-  const msg = `与${comp.name}并肩调息同修周天，灵息交融，修为 +${cultGain}，羁绊 +15${
+  const msg = `与${comp.name}并肩调息同修周天，灵息交融，修为 +${cultGain}，气血恢复五成，羁绊 +15${
     canCompLevelUp && nextCompStage
       ? `，${comp.name}修为大进，迈入【${nextCompStage.major}·${nextCompStage.minor}】！`
       : "。"
   }`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5 同口径：写时复核互动冷却，同快照双调不重复发奖。
+    if (companionCooldownRemaining(prev.lastCompanionInteractAt, interactNow) > 0) return prev;
     const prevRel = prev.companions[companionId];
     const nextAff = (prevRel?.affinity ?? 0) + 15;
     return withChronicle(
@@ -209,7 +233,12 @@ export const handleCoCultivate = (ctx: HandlerCtx, companionId: string): string 
           prev.cultivation + cultGain,
           REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
         ),
-        hp: ctx.derived.effectiveMaxHp,
+        // 审计 3-M2：双修免费回满气血改为按比例回五成，杜绝无限刷满。
+        hp: Math.min(
+          ctx.derived.effectiveMaxHp,
+          prev.hp + Math.round(ctx.derived.effectiveMaxHp * 0.5)
+        ),
+        lastCompanionInteractAt: interactNow,
         companions: {
           ...prev.companions,
           [companionId]: {
@@ -237,6 +266,12 @@ export const handleQuickDiscuss = (ctx: HandlerCtx,
   const comp = ctx.state.companionProfiles?.[companionId];
   // 审计 3-L14：无此道友时给明确反馈（原返回空串）。
   if (!comp) return "未寻得该道友。";
+  // 审计 3-M2：与切磋/双修共享互动冷却。
+  const interactNow = Date.now();
+  const interactWait = companionCooldownRemaining(ctx.state.lastCompanionInteractAt, interactNow);
+  if (interactWait > 0) {
+    return `道友间互动刚毕，须调息 ${Math.ceil(interactWait / 1000)} 秒方可再叙。`;
+  }
   const rel = ctx.state.companions[companionId];
   const compStage = REALM_STAGES[rel?.realmIndex ?? 0] ?? REALM_STAGES[0];
 
@@ -272,11 +307,14 @@ export const handleQuickDiscuss = (ctx: HandlerCtx,
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
+    // 审计 1-M5 同口径：写时复核互动冷却，同快照双调不重复发奖。
+    if (companionCooldownRemaining(prev.lastCompanionInteractAt, interactNow) > 0) return prev;
     const prevRel = prev.companions[companionId];
     const nextAff = (prevRel?.affinity ?? 0) + chosen.aff;
     return {
       ...prev,
       insight: prev.insight + chosen.ins,
+      lastCompanionInteractAt: interactNow,
       companions: {
         ...prev.companions,
         [companionId]: {
