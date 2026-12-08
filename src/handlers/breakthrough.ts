@@ -9,9 +9,6 @@ import { takePillQuality } from "../utils/pillQuality";
 import type { HandlerCtx } from "./types";
 
 export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean; message: string } => {
-  const rate = ctx.derived.tribulationSuccessRate;
-  const roll = Math.random() * 100;
-  const success = roll <= rate;
   const nextRealm = ctx.derived.nextRealm;
   const reqTrib = ctx.derived.requiresTribulation;
 
@@ -19,7 +16,36 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
     return { success: false, message: "已至当前大道绝巅。" };
   }
 
-  let resultMessage = "";
+  // 审计 1-H1：突破前校验修为已达本阶需求（修为 0 也能破境是探针已确认的漏洞）。
+  const required = ctx.derived.currentRealm.requiredCultivation;
+  if (ctx.state.cultivation < required) {
+    return {
+      success: false,
+      message: `修为未满【${ctx.derived.currentRealm.major}·${ctx.derived.currentRealm.minor}】破境所需 ${required}（当前 ${ctx.state.cultivation}，尚缺 ${required - ctx.state.cultivation}），暂不可破境。`,
+    };
+  }
+
+  const rate = ctx.derived.tribulationSuccessRate;
+  const roll = Math.random() * 100;
+  const success = roll <= rate;
+
+  // 审计 3-H2：结果文案须在 updater 外由快照算出——React 19 下 setGameState
+  // 的 updater 只排 microtask，不会同步执行；updater 内给闭包变量赋值再同步
+  // 返回，message 恒为空串，突破/渡劫结果正文恒为空白。此处文案只依赖
+  // nextRealm / reqTrib / 快照 maxLifespan（与 updater 内 prev.maxLifespan
+  // 同值），可直接由快照算出；updater 内只负责写 chronicle，不再赋值。
+  const nextIsInfinite = nextRealm.index >= 51;
+  const lifespanText = nextIsInfinite
+    ? "已证真仙长生道果，寿元无限！"
+    : `寿元增至 ${ctx.state.maxLifespan + nextRealm.lifespanGain} 年！`;
+  const resultMessage = success
+    ? reqTrib
+      ? `紫电淬体后归于虚无，你一举踏入【${nextRealm.major} · ${nextRealm.minor}】，${lifespanText}`
+      : `灵气贯通周天瓶颈，你水到渠成突破至【${nextRealm.major} · ${nextRealm.minor}】，${lifespanText}`
+    : reqTrib
+      ? "劫雷余威震伤经脉，此次渡劫功亏一篑，损失三成修为与半数气血，还需温养调息再图后举。"
+      : "灵气冲击境界瓶颈时散逸，此次破境功亏一篑，损失三成修为与半数气血，还需温养调息再图后举。";
+
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const nextInventory = { ...prev.inventory };
@@ -45,13 +71,6 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
     }
 
     if (success) {
-      const nextIsInfinite = nextRealm.index >= 51;
-      const lifespanText = nextIsInfinite
-        ? "已证真仙长生道果，寿元无限！"
-        : `寿元增至 ${prev.maxLifespan + nextRealm.lifespanGain} 年！`;
-      resultMessage = reqTrib
-        ? `紫电淬体后归于虚无，你一举踏入【${nextRealm.major} · ${nextRealm.minor}】，${lifespanText}`
-        : `灵气贯通周天瓶颈，你水到渠成突破至【${nextRealm.major} · ${nextRealm.minor}】，${lifespanText}`;
       const updated: PlayerState = {
         ...prev,
         realmIndex: nextRealm.index,
@@ -68,9 +87,6 @@ export const handleAttemptBreakthrough = (ctx: HandlerCtx, ): { success: boolean
       };
       return withChronicle(updated, reqTrib ? "渡劫" : "修行", resultMessage, 2);
     } else {
-      resultMessage = reqTrib
-        ? "劫雷余威震伤经脉，此次渡劫功亏一篑，损失三成修为与半数气血，还需温养调息再图后举。"
-        : "灵气冲击境界瓶颈时散逸，此次破境功亏一篑，损失三成修为与半数气血，还需温养调息再图后举。";
       const updated: PlayerState = {
         ...prev,
         cultivation: Math.floor(prev.cultivation * 0.7),

@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import {
   ITEMS_CATALOG,
+  REALM_STAGES,
   SPIRIT_PETS_CATALOG,
   SPIRIT_TREASURES_CATALOG,
+  maxDrawableTreasureTier,
 } from "../data/cultivationData";
-import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP } from "../types/game";
+import { PlayerState, ARTIFACT_TIER_ORDER, ARTIFACT_TIER_REFINE_CAP, MAX_TREASURE_LEVEL } from "../types/game";
 import { comparePets, compareTreasures } from "../utils/listSort";
 import { Gem, PawPrint, Sparkles, Shield, Swords } from "lucide-react";
 
@@ -40,6 +42,9 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
   const [notice, setNotice] = useState<string | null>(null);
 
   const equippedCount = Object.values(state.treasures ?? {}).filter((t) => t.equipped).length;
+  // 审计 3-H3：抽池按境界过滤，界面同步显示当前境界可抽的器阶上限。
+  const currentRealm = REALM_STAGES[state.realmIndex] ?? REALM_STAGES[0];
+  const maxDrawableTier = maxDrawableTreasureTier(state.realmIndex);
   const beastCores = state.inventory.core_beast ?? 0;
   const thunderCores = state.inventory.core_thunder ?? 0;
   const dewGrass = state.inventory.herb_dewgrass ?? 0;
@@ -100,7 +105,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
             <div className="space-y-1.5">
               <h3 className="text-base font-semibold">天机宝库 · 探寻先天灵宝</h3>
               <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed max-w-xl">
-                耗费 90 枚灵石感应古宝残韵，有机会获得仙品「山河社稷墨卷」「十二品混沌青莲」。重复灵宝将化作精粹直接提升其重数！最多可同时佩戴 3 件灵宝护道。
+                耗费 90 枚灵石感应古宝残韵，当前境界【{currentRealm.major}】最高可寻得「{maxDrawableTier}」器阶灵宝；随境界提升，更高器阶将陆续入池。重复灵宝将化作精粹直接提升其重数（上限 +{MAX_TREASURE_LEVEL} 重）！最多可同时佩戴 3 件灵宝护道。
               </p>
             </div>
             <button
@@ -116,7 +121,7 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
 
           {/* Artifact Tier Ladder */}
           <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
-            器阶：{ARTIFACT_TIER_ORDER.join(" → ")}（传说：先天灵宝 · 先天至宝 · 混沌至宝）；强化上限（重）：{ARTIFACT_TIER_ORDER.map((t) => `${t}+${ARTIFACT_TIER_REFINE_CAP[t]}`).join(" · ")}。灵宝重数靠重复寻获提升，不设上限，此表仅为器阶本身的强化上限。
+            器阶：{ARTIFACT_TIER_ORDER.join(" → ")}（传说：先天灵宝 · 先天至宝 · 混沌至宝）；强化上限（重）：{ARTIFACT_TIER_ORDER.map((t) => `${t}+${ARTIFACT_TIER_REFINE_CAP[t]}`).join(" · ")}。灵宝重数上限 +{MAX_TREASURE_LEVEL} 重：温养与重复寻获升重皆不得超过 +{MAX_TREASURE_LEVEL} 重。
           </p>
 
           {/* Treasure List */}
@@ -175,11 +180,11 @@ export const TreasurePetPanel: React.FC<TreasurePetPanelProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={state.spiritStones < upgradeStoneCost}
+                        disabled={state.spiritStones < upgradeStoneCost || owned.level >= MAX_TREASURE_LEVEL}
                         onClick={() => setNotice(onUpgradeTreasure(def.id))}
                         className="px-3.5 py-2 min-h-[38px] text-xs border border-stone-900/20 dark:border-stone-100/20 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 disabled:opacity-35 font-num whitespace-nowrap"
                       >
-                        温养 ({upgradeStoneCost} 灵石)
+                        {owned.level >= MAX_TREASURE_LEVEL ? `已至 +${MAX_TREASURE_LEVEL} 重极致` : `温养 (${upgradeStoneCost} 灵石)`}
                       </button>
                     </div>
                   )}

@@ -294,7 +294,8 @@ export const ARTIFACT_TIER_BY_RARITY: Record<TreasureRarity, ArtifactTier> = {
 
 // 强化上限（重数上限）：表格只给到仙器+12（法器+3、灵器+5、法宝+7、灵宝+9、仙器+12），
 // 神器+15、圣器+18、道器+21 是按 +3 递进续的，不是表格原文。
-// 仅作常量与展示；游戏灵宝自带等级系统（重复掉落升级，基础 +35%/级）不设上限，此表不强制执行。
+// 审计 2-中-6 / 3-L1（2026-12-08）：此表由 handleRefineArtifact 强制执行，
+// 到上限后拒绝精炼（陨铁晋升品阶时重数以新品阶上限为限）；服务端校验同步收紧。
 export const ARTIFACT_TIER_REFINE_CAP: Record<ArtifactTier, number> = {
   "法器": 3,
   "灵器": 5,
@@ -305,6 +306,15 @@ export const ARTIFACT_TIER_REFINE_CAP: Record<ArtifactTier, number> = {
   "圣器": 18,
   "道器": 21,
 };
+
+// 本命法宝品阶下标（src/data/cultivationData.ts 的 ARTIFACT_TIER_NAMES：
+// 凡器 / 灵器 / 法宝 / 古宝 / 仙器）对应的强化上限，与上表同口径：
+// 凡器→法器+3、灵器→灵器+5、法宝→法宝+7、古宝→灵宝+9、仙器→仙器+12。
+// 本命法宝品阶最高只到仙器（下标 4），故神器及以上三档不在此列。
+export const ARTIFACT_TIER_INDEX_REFINE_CAP: readonly number[] = [3, 5, 7, 9, 12];
+
+/** 灵宝重数上限 +9（表格口径；温养与重复寻获升重皆受此限，抽宝/秘境/试炼所得亦然）。 */
+export const MAX_TREASURE_LEVEL = 9;
 
 export interface SpiritTreasureDef {
   id: string;
@@ -319,8 +329,8 @@ export interface SpiritTreasureDef {
   baseHp: number;
   qiBonusPct: number;
   tribulationBonus: number;
-  /** 装备/抽取最低境界下标（仅 FB049–FB054 新法宝填写：神器 28 化神、圣器 32 炼虚、道器 36 合体；旧法宝无此限制）。
-      目前仅作数据记录与展示，抽奖 rollSpiritTreasure 暂不按此过滤。 */
+  /** 装备/抽取最低境界下标（54 件全有：法器 0 炼气、灵器 10 筑基、法宝 20 金丹、灵宝 24 元婴、仙器/神器 28 化神、圣器 32 炼虚、道器 36 合体）。
+      抽奖 rollSpiritTreasure(realmIndex) 按此过滤（3-H3，2026-12-08）。 */
   minRealmIndex?: number;
 }
 
@@ -692,7 +702,7 @@ export interface PlayerState {
   lastRuinAt?: number;
   meridians: Record<string, number>;
   activeFortune: ActiveFortune | null;
-  /** 丹毒 0–200：服丹累积（GameItem.toxicity），每分钟 -1；≥100 修炼速度 -30%，≥200 突破成功率 -10%。 */
+  /** 丹毒 0–200：服丹累积（GameItem.toxicity），每分钟 -1；渐进惩罚：每满 50 毒一档，修炼速度 -10%/档、突破成功率 -2%/档；≥200 时禁止服丹（解毒类除外）。 */
   pillToxicity?: number;
   /** 单槽战斗增益（服新丹替换旧增益，含养神丹与战斗丹互斥）；到期后按 weakness/hpLossOnEndPct 结算。 */
   activeCombatBuff?: ActiveCombatBuff;
@@ -702,6 +712,8 @@ export interface PlayerState {
   faceFixedAge?: number;
   /** 各丹药终身已服颗数（lifetimeLimit 校验用）。 */
   pillUseCounts?: Record<string, number>;
+  /** 上一次服下修为丹的时间戳（服丹冷却用，0 表示从未服过；冷却时长按丹药品阶 10–26 分钟，见 cultivationPillCooldownMs）。 */
+  lastCultivationPillAt?: number;
   /** 根骨气血上限加成百分比（塑骨/淬骨/洗髓/造化丹），上限 +30%。 */
   bonusMaxHpPct?: number;
   lastDivinationAt: number;

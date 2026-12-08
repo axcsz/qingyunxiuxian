@@ -196,17 +196,47 @@ const SAVE_NUM_LIMITS = {
   sectContribution: 1_000_000,
   towerFloor: 999,
   inventoryPerItem: 99_999,
-  artifactLevel: 9_999,
-  artifactBonus: 999_999,
-  artifactWard: 9_999,
+  // 审计 2-中-6（2026-12-08）：法宝/灵宝上限与客户端封顶一致——本命法宝重数 ≤12
+  // （仙器+12，见 ARTIFACT_TIER_INDEX_REFINE_CAP）、攻/防加成 ≤296（自初始 1 重出发，
+  // 星砂+4 陨铁最优路径的暴力搜索上限：攻 296 / 防 158，取攻防共用上限 296）、护佑 ≤20（同路径），
+  // 灵宝重数 ≤9（MAX_TREASURE_LEVEL）。旧值 9,999 / 999,999 / 999 形同虚设。
+  artifactLevel: 12,
+  artifactBonus: 296,
+  artifactWard: 20,
   gearLevel: 10,
-  treasureLevel: 999,
+  treasureLevel: 9,
   petLevel: 999,
   petExp: 99_900,
   companionAffinity: 100_000,
   secretRealmClears: 99_999,
   ruinClears: 99_999,
 } as const;
+
+// 审计 2-中-6：本命法宝品阶强化上限（与客户端 ARTIFACT_TIER_INDEX_REFINE_CAP 一致）：
+// 凡器+3 / 灵器+5 / 法宝+7 / 古宝+9 / 仙器+12。
+const ARTIFACT_TIER_LEVEL_CAPS = [3, 5, 7, 9, 12] as const;
+
+// 审计 6-中-11（2026-12-08）：带终身限次的丹药（与
+// src/data/cultivationData.ts 的 lifetimeLimit 一致）：九转还魂丹 3、
+// 洗髓丹 2、塑骨丹 5、淬骨丹 5、化形丹 1、定颜丹 1、造化丹 1、
+// 玄天造化丹 1、九转金丹 1。客户端只对这 9 种丹写 pillUseCounts，
+// 其余丹药出现计数即为改档。
+const PILL_LIFETIME_LIMITS: Record<string, number> = {
+  pill_nine_turn_revival: 3,
+  pill_marrow_cleanse: 2,
+  pill_mold_bone: 5,
+  pill_temper_bone: 5,
+  pill_transform_form: 1,
+  pill_dingyan: 1,
+  pill_fortune_creation: 1,
+  pill_xuantian_creation: 1,
+  pill_nine_turn_golden_elixir: 1,
+};
+
+// 审计 6-中-11：主线节点 id 集合（MAIN_STORY_NODES，main_001–main_028，共 28 节点）。
+const MAIN_STORY_NODE_IDS: ReadonlySet<string> = new Set(
+  Array.from({ length: 28 }, (_, i) => `main_${String(i + 1).padStart(3, "0")}`)
+);
 
 // 限流（第 9 步升级为 KV 持久化计数）：
 // - 注册 / 登录 / 存档写入：同一 IP 每分钟最多 10 次（阈值不变）；
@@ -215,8 +245,12 @@ const SAVE_NUM_LIMITS = {
 // `chat:acct:<username>` / `chat:ip:<ip>`，60 秒固定窗口。
 // KV 计数以 `ratelimit:<key>` 存 {count, windowStart}，TTL 60 秒；
 // KV 不可用（未绑定或读写抛错）时退回进程内 Map（isolate 级计数，
-// 与升级前行为一致），并在该路径下不阻塞请求。KV 读写是先读后写，
-// 并发下存在少量竞态，限流仍为近似值——严格限流需 CF Rate Limiting 规则。
+// 与升级前行为一致），并在该路径下不阻塞请求。
+// 6-R3（2026-12-08 风险验证已确认）：KV 的读-改-写在并发下会互相
+// 覆盖（30 并发/上限 10 时全部放行，最终 count=1），故同一 key 的
+// 读-改-写在单 isolate 内以在途链串行化（见 checkRateLimitKeyed），
+// 使并发计数可信。KV 没有 CAS/原子增量，跨 isolate 仍有竞态，限流
+// 仍为近似值——严格限流需 CF Rate Limiting 规则或 Durable Objects。
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 10;
 const CHAT_ACCOUNT_LIMIT_PER_MINUTE = 5;
@@ -242,11 +276,45 @@ function memoryRateLimitAllowed(key: string, max: number, now: number): boolean 
   return true;
 }
 
+// 单 isolate 内同 key 的在途限流链（6-R3）。值是“前一调用完成”的
+// promise；新调用把它当 prev 等，自己的 current 挂到链尾。
+const rateLimitChains = new Map<string, Promise<unknown>>();
+
 /**
  * 通用固定窗口限流（第 9 步）：key 在 60 秒窗口内最多 max 次，返回是否放行。
  * server.ts 的 checkRateLimitKeyed 是同一语义的同步内存版，两端阈值一致。
+ *
+ * 6-R3：同一 key 的并发调用以在途链串行化——后到的调用先等前一个
+ * 调用的读-改-写完成再读 KV，否则并发请求会读到同一旧 count 而互相
+ * 覆盖（30 并发/上限 10 时全部放行）。链只在单 isolate 内有效；
+ * 跨 isolate 仍有竞态，见上文注释。
  */
 export async function checkRateLimitKeyed(
+  env: Env,
+  key: string,
+  max: number
+): Promise<boolean> {
+  const prev = rateLimitChains.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // 前一个调用若异常，链也不应卡住：拒绝时同样放行到 current。
+  const chained = prev.then(
+    () => current,
+    () => current
+  );
+  rateLimitChains.set(key, chained);
+  try {
+    await prev.catch(() => {});
+    return await checkRateLimitKeyedInner(env, key, max);
+  } finally {
+    release();
+    if (rateLimitChains.get(key) === chained) rateLimitChains.delete(key);
+  }
+}
+
+async function checkRateLimitKeyedInner(
   env: Env,
   key: string,
   max: number
@@ -497,11 +565,52 @@ function getSaveValidationError(rawState: unknown): string | null {
     if (typeof p.label !== "string" || p.label.length > 64) return "涂毒备战名称非法。";
   }
 
-  // 本命法宝：品阶 0–4（5 档），等级 ≤ 9,999，攻/防加成 ≤ 999,999，渡劫庇护 ≤ 9,999
+  // 丹毒（2026-12-08 审计 6-中-11）：0–200，客户端服丹后钳制于此区间
+  // （PILL_TOXICITY_BLOCK_THRESHOLD=200；≥200 禁止服丹）。
+  if (s.pillToxicity !== undefined && !isNumInRange(s.pillToxicity, 0, 200)) {
+    return "丹毒超出合法范围（0–200）。";
+  }
+
+  // 终身限次丹药服用计数（2026-12-08 审计 6-中-11 / 1-L2）：只有
+  // PILL_LIFETIME_LIMITS 的 9 种丹会产生计数，计数不得超过各丹终身限次；
+  // 无终身限次的丹药不应出现计数。
+  if (s.pillUseCounts !== undefined) {
+    if (!isRecord(s.pillUseCounts)) return "丹药终身服用计数须为对象。";
+    const entries = Object.entries(s.pillUseCounts);
+    if (entries.length > 64) return "丹药终身服用计数条目过多。";
+    for (const [pillId, count] of entries) {
+      const limit = PILL_LIFETIME_LIMITS[pillId];
+      if (limit === undefined) return `丹药 ${pillId} 无终身限次，不应有服用计数。`;
+      if (!isIntInRange(count, 0, limit)) {
+        return `丹药 ${pillId} 终身服用次数超出上限 ${limit}。`;
+      }
+    }
+  }
+
+  // 主线已领节点（2026-12-08 审计 6-中-11）：须为 MAIN_STORY_NODES 的
+  // 合法 id（main_001–main_028，共 28 节点），不得重复、不得冒领不存在的节点。
+  if (s.mainStoryClaimed !== undefined) {
+    if (!Array.isArray(s.mainStoryClaimed)) return "主线已领节点须为数组。";
+    if (s.mainStoryClaimed.length > 28) return "主线已领节点数量超出上限 28。";
+    const seen = new Set<string>();
+    for (const nodeId of s.mainStoryClaimed) {
+      if (typeof nodeId !== "string" || !MAIN_STORY_NODE_IDS.has(nodeId)) {
+        return `主线已领节点 ${String(nodeId)} 非法。`;
+      }
+      if (seen.has(nodeId)) return `主线节点 ${nodeId} 重复领取。`;
+      seen.add(nodeId);
+    }
+  }
+
+  // 本命法宝：品阶 0–4（5 档），等级 ≤ 品阶强化上限（凡器+3 / 灵器+5 / 法宝+7 / 古宝+9 / 仙器+12），
+  // 攻/防加成 ≤ 296，渡劫庇护 ≤ 20
   const art = s.artifact as Record<string, unknown>;
   if (!isIntInRange(art.tierIndex, 0, 4)) return "本命法宝品阶须为 0–4。";
   if (!isIntInRange(art.level, 0, SAVE_NUM_LIMITS.artifactLevel)) {
     return `本命法宝等级超出上限 ${SAVE_NUM_LIMITS.artifactLevel}。`;
+  }
+  if ((art.level as number) > ARTIFACT_TIER_LEVEL_CAPS[art.tierIndex as number]) {
+    return `本命法宝等级超出品阶强化上限 ${ARTIFACT_TIER_LEVEL_CAPS[art.tierIndex as number]}。`;
   }
   if (!isNumInRange(art.attackBonus, 0, SAVE_NUM_LIMITS.artifactBonus)) return "本命法宝攻击加成超出上限。";
   if (!isNumInRange(art.defenseBonus, 0, SAVE_NUM_LIMITS.artifactBonus)) return "本命法宝防御加成超出上限。";
@@ -519,7 +628,7 @@ function getSaveValidationError(rawState: unknown): string | null {
     }
   }
 
-  // 灵宝：无前端硬上限，取宽松上限 999 级
+  // 灵宝：重数上限 +9（MAX_TREASURE_LEVEL）
   if (s.treasures !== undefined) {
     if (!isRecord(s.treasures)) return "灵宝须为对象。";
     const entries = Object.entries(s.treasures);
@@ -603,7 +712,7 @@ function getSaveValidationError(rawState: unknown): string | null {
 
   // 时间戳字段（0 表示从未发生）
   const now = Date.now();
-  for (const key of ["lastTowerSweepAt", "lastSecretRealmAt", "lastGatherAt", "lastRuinAt", "lastDivinationAt"]) {
+  for (const key of ["lastTowerSweepAt", "lastSecretRealmAt", "lastGatherAt", "lastRuinAt", "lastDivinationAt", "lastCultivationPillAt"]) {
     const err = checkTimestamp(s[key], key, now);
     if (err) return err;
   }

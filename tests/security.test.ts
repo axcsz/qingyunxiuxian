@@ -480,6 +480,73 @@ describe("Worker 存档签名链（fake D1/KV）", () => {
 });
 
 // ---------------------------------------------------------------------------
+// 3b. Worker 存档校验：法宝/灵宝上限（审计 2-中-6，2026-12-08）
+// 封顶内的合法存档应通过；法宝等级/品阶上限、攻/防加成、护佑、灵宝重数超限即 400。
+// ---------------------------------------------------------------------------
+
+describe("Worker 存档校验：法宝/灵宝上限（审计 2-中-6）", () => {
+  it("超限存档被拒，封顶内合法存档通过", async () => {
+    const { env } = makeEnv({ secret: null });
+    const ip = "10.0.0.20";
+    const reg = await registerUser(env, ip, "caps_user");
+    assert.equal(reg.status, 200);
+    const login = await loginUser(env, ip, "caps_user");
+    const token = login.body.token as string;
+    const put = (state: unknown) =>
+      callWorker(env, "/api/account/save", {
+        ip,
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ state, realmName: "炼气一层" }),
+      });
+    const art = (over: Record<string, unknown>) => ({
+      ...MIN_STATE,
+      artifact: {
+        tierIndex: 4,
+        level: 12,
+        attackBonus: 296,
+        defenseBonus: 158,
+        tribulationWard: 20,
+        ...over,
+      },
+    });
+
+    // 法宝等级 13（> 仙器+12）被拒
+    const r1 = await put(art({ level: 13 }));
+    assert.equal(r1.status, 400, JSON.stringify(r1.body));
+    assert.match(String(r1.body.error), /等级/);
+    // 凡器 4 重（> 法器+3 品阶上限）被拒
+    const r2 = await put(art({ tierIndex: 0, level: 4 }));
+    assert.equal(r2.status, 400, JSON.stringify(r2.body));
+    assert.match(String(r2.body.error), /品阶强化上限/);
+    // 攻击加成 297（> 最优路径上限 296）被拒
+    const r3 = await put(art({ attackBonus: 297 }));
+    assert.equal(r3.status, 400, JSON.stringify(r3.body));
+    assert.match(String(r3.body.error), /攻击加成/);
+    // 护佑 21（> 最优路径上限 20）被拒
+    const r4 = await put(art({ tribulationWard: 21 }));
+    assert.equal(r4.status, 400, JSON.stringify(r4.body));
+    assert.match(String(r4.body.error), /渡劫庇护/);
+    // 灵宝 10 重（> +9）被拒
+    const r5 = await put({
+      ...art({}),
+      treasures: { tr_chaos_lotus: { treasureId: "tr_chaos_lotus", level: 10, equipped: true } },
+    });
+    assert.equal(r5.status, 400, JSON.stringify(r5.body));
+    assert.match(String(r5.body.error), /灵宝/);
+    // 封顶内的合法存档（仙器 12 重、攻 296、防 158、护佑 20、灵宝 9 重）通过
+    const r6 = await put({
+      ...art({}),
+      treasures: { tr_chaos_lotus: { treasureId: "tr_chaos_lotus", level: 9, equipped: true } },
+    });
+    assert.equal(r6.status, 200, JSON.stringify(r6.body));
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 4. Worker 端到端：论道限流与登录锁定
 // ---------------------------------------------------------------------------
 

@@ -5,8 +5,9 @@ import {
   DHARMA_GEAR_CATALOG,
   HERB_GARDENS_CATALOG,
   ITEMS_CATALOG,
+  REALM_STAGES,
 } from "../data/cultivationData";
-import { GearSlot, PillQuality, PlayerState } from "../types/game";
+import { ARTIFACT_TIER_INDEX_REFINE_CAP, GearSlot, PillQuality, PlayerState } from "../types/game";
 import { DerivedStats } from "../utils/gameCalculations";
 import { itemGradeLabel, pillGradeOf, pillGradeOnlyLabel } from "../utils/pillGrade";
 import { herbGradeLabel } from "../utils/herbGrade";
@@ -36,7 +37,7 @@ interface AlchemyForgePanelProps {
   onEquipGear: (gearId: string) => string;
   onUpgradeGear: (gearId: string) => string;
   onBuyGear: (gearId: string) => string;
-  onBuyItem: (itemId: string) => void;
+  onBuyItem: (itemId: string) => { success: boolean; message: string };
   onSellItem: (itemId: string, qty: number) => string;
   onUseItem: (itemId: string, quality?: PillQuality) => string;
 }
@@ -369,7 +370,10 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
               const hasEnoughMaterials = missingIngredients.length === 0;
               const hasStones = state.spiritStones >= recipe.spiritStoneCost;
               const levelOk = state.alchemyLevel >= recipe.minAlchemyLevel;
-              const canBrew = hasEnoughMaterials && hasStones && levelOk;
+              // 丹方按境界分段解锁：丹药品阶须 ≤ 玩家境界档（与 handleBrewPill 同口径）。
+              const tierOk = pillGrade <= derived.currentRealm.tier;
+              const needMajor = REALM_STAGES.find((s) => s.tier === pillGrade)?.major;
+              const canBrew = hasEnoughMaterials && hasStones && levelOk && tierOk;
 
               return (
                 <div
@@ -383,6 +387,14 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>需丹道 {recipe.minAlchemyLevel} 阶</span>
+                      {!tierOk && needMajor && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#A32C24] dark:text-[#E06C5E] font-medium">
+                            需境界 {needMajor}
+                          </span>
+                        </>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span className="font-num">成丹率 {rate}%</span>
                       {pillGrade >= 7 && (
@@ -471,7 +483,7 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
             <div>
               <div className="text-xs text-stone-500 dark:text-stone-400 font-num">
                 {ARTIFACT_TIER_NAMES[state.artifact.tierIndex]} · {state.artifact.level} 重灵纹 ·{" "}
-                {state.artifact.type}
+                {state.artifact.type} · 本阶强化上限 +{ARTIFACT_TIER_INDEX_REFINE_CAP[state.artifact.tierIndex] ?? 12} 重
               </div>
               <h3 className="font-calligraphy text-3xl mt-0.5">{state.artifact.name}</h3>
             </div>
@@ -524,7 +536,17 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
             ].map((plan) => {
               const ownedOre = state.inventory[plan.oreId] ?? 0;
               const oreInfo = ITEMS_CATALOG[plan.oreId];
-              const canForge = ownedOre >= 1 && state.spiritStones >= plan.costStones;
+              // 审计 2-中-6：精炼按钮按品阶上限禁用（与 handleRefineArtifact 同口径）——
+              // 非晋升精炼重数 +1/+2 不得超过本阶上限；陨铁在仙器阶同样受 +12 重上限约束，
+              // 低品阶时陨铁晋升品阶不受本阶上限阻拦（重数以新品阶上限为限）。
+              const cap = ARTIFACT_TIER_INDEX_REFINE_CAP[state.artifact.tierIndex] ?? 12;
+              const lvlGain = plan.oreId === "ore_black_iron" ? 1 : plan.oreId === "ore_star_sand" ? 2 : 3;
+              const isTierUpOre = plan.oreId === "ore_meteor_iron";
+              const atTopTier = state.artifact.tierIndex >= ARTIFACT_TIER_NAMES.length - 1;
+              const capped = isTierUpOre
+                ? atTopTier && state.artifact.level + lvlGain > cap
+                : state.artifact.level + lvlGain > cap;
+              const canForge = ownedOre >= 1 && state.spiritStones >= plan.costStones && !capped;
               return (
                 <div
                   key={plan.oreId}
@@ -539,6 +561,12 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                     <div className="text-xs text-stone-500 dark:text-stone-400 font-num pt-1">
                       消耗：{oreInfo.name} ({ownedOre}/1) · 灵石 {plan.costStones}
                     </div>
+                    {capped && (
+                      <div className="text-xs text-[#A32C24] dark:text-[#E06C5E]">
+                        已至本阶 +{cap} 重上限
+                        {atTopTier ? "（仙器极致）" : "，请以太乙陨铁重铸晋升品阶"}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -750,10 +778,10 @@ export const AlchemyForgePanel: React.FC<AlchemyForgePanelProps> = ({
                       <button
                         type="button"
                         disabled={!canAfford}
-                        onClick={() => {
-                          onBuyItem(id);
-                          setFeedback(`花费 ${item.price} 灵石购得【${item.name}】。`);
-                        }}
+                        // 审计 4-中-12：反馈文案一律取 handler 返回结果——旧实现先调
+                        // 返回 void 的 onBuyItem 再硬编码“购买成功”，灵石不足静默
+                        // 失败时仍显示成功（假成功文案）。
+                        onClick={() => setFeedback(onBuyItem(id).message)}
                         className="px-3.5 py-2 min-h-[38px] text-xs font-medium border border-stone-900/20 dark:border-stone-100/20 rounded-md hover:bg-stone-900/5 dark:hover:bg-stone-100/5 disabled:opacity-35 disabled:cursor-not-allowed font-num whitespace-nowrap"
                       >
                         {item.price} 灵石购入

@@ -10,9 +10,12 @@ import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
 
-export const handleJoinSect = (ctx: HandlerCtx, sectId: string) => {
+export const handleJoinSect = (ctx: HandlerCtx, sectId: string): { success: boolean; message: string } => {
   const sect = SECT_CATALOG.find((s) => s.id === sectId);
-  if (!sect) return;
+  if (!sect) return { success: false, message: "未寻得该宗门。" };
+  // 审计 3-L14：拜入入口只在未入宗门时展示；handler 侧复核，入宗后不再重复拜入/重复发放入门贡献。
+  // 审计 4-中-12：拜入须返回明确成功/失败结果供界面显示（旧实现返回 void，操作后无任何反馈）。
+  if (ctx.state.sectId) return { success: false, message: "已拜入宗门，须先辞别当前宗门方可改投他门。" };
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     return withChronicle(
@@ -27,9 +30,13 @@ export const handleJoinSect = (ctx: HandlerCtx, sectId: string) => {
     );
   });
   inkAudio.playPentatonicAscend();
+  return { success: true, message: `拜入【${sect.name}】，获赐记名弟子玉牌与 40 点初阶贡献。` };
 };
 
-export const handleLeaveSect = (ctx: HandlerCtx, ) => {
+export const handleLeaveSect = (ctx: HandlerCtx, ): { success: boolean; message: string } => {
+  // 审计 3-L14：未拜入宗门时辞别无宗可辞。
+  // 审计 4-中-12：辞别须返回明确成功/失败结果供界面显示（旧实现返回 void，操作后无任何反馈）。
+  if (!ctx.state.sectId) return { success: false, message: "尚未拜入宗门，无宗可辞。" };
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     return withChronicle(
@@ -43,9 +50,12 @@ export const handleLeaveSect = (ctx: HandlerCtx, ) => {
       "你交还宗门玉牌，再度成为自由散修。"
     );
   });
+  return { success: true, message: "你交还宗门玉牌，再度成为自由散修。" };
 };
 
 export const handleSectTask = (ctx: HandlerCtx, ): string => {
+  // 审计 3-M1：宗门庶务须已拜入宗门方可接取（不再只靠“入宗后才展示按钮”防误操作）。
+  if (!ctx.state.sectId) return "尚未拜入宗门，无法接取宗门庶务。";
   // 表格假设灵石与贡献 1:1，但功法价是表格原价（80–500,000），固定 35–95/次
   // 需数千次任务才能换顶阶功法。改为按境界档位平方缩放：同境界功法约需
   // 数十至两百次任务（化神 rank4：95×25=2375/次，诛仙剑诀 500,000 约 211 次）。
@@ -84,6 +94,8 @@ export const handleSectTask = (ctx: HandlerCtx, ): string => {
 };
 
 export const handlePromoteSectRank = (ctx: HandlerCtx, ): string => {
+  // 审计 3-L14：晋升须已拜入宗门（UI 只在入宗后展示晋升按钮）。
+  if (!ctx.state.sectId) return "尚未拜入宗门。";
   const cost = (ctx.state.sectRankIndex + 1) * 120;
   const nextRank = SECT_RANKS[ctx.state.sectRankIndex + 1];
   if (!nextRank || ctx.state.sectContribution < cost) return "宗门贡献尚不足以晋升。";
@@ -105,9 +117,12 @@ export const handlePromoteSectRank = (ctx: HandlerCtx, ): string => {
 };
 
 export const handleLearnTechnique = (ctx: HandlerCtx, techId: string): string => {
+  // 审计 3-L14：参悟须已拜入宗门、且未曾参悟（UI 对“已修习”禁用兑换按钮）。
+  if (!ctx.state.sectId) return "尚未拜入宗门。";
   const sect = ctx.derived.sect;
   const tech = sect?.techniques.find((t) => t.id === techId);
   if (!tech || ctx.state.sectContribution < tech.costContribution) return "贡献不足。";
+  if (ctx.state.learnedTechniques.includes(techId)) return `【${tech.name}】已参悟圆满。`;
   const msg = `于藏经阁参悟【${tech.name}】圆满，灵气吐纳与攻伐之道大进！`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;

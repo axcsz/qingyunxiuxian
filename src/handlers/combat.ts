@@ -17,11 +17,13 @@ import {
 import {
   AncientRuinResult,
   BattleReport,
+  MAX_TREASURE_LEVEL,
   PlayerState,
   SecretRealmResult,
   TrialGroundId,
 } from "../types/game";
 import {
+  capCultivationToRealm,
   capSweepCultivation,
   computeDerivedStats,
   simulateAncientRuinAction,
@@ -33,8 +35,26 @@ import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
 
+// 审计 2-高-2：秘境/遗址冷却由秒级延至分钟级（报告口径 5–15 分钟，取中值 10 分钟）。
+// 原 15 秒/12 秒冷却下秘境每约 50 秒可得一颗高阶修为丹，是高-1 之外的另一处丹药水龙头。
+/** 秘境冷却 10 分钟。 */
+export const SECRET_REALM_COOLDOWN_MS = 10 * 60_000;
+/** 遗址冷却 10 分钟（与秘境同口径）。 */
+export const ANCIENT_RUIN_COOLDOWN_MS = 10 * 60_000;
+
+/** 冷却剩余文案：满 1 分钟按“X 分 Y 秒”，不足 1 分钟按秒。 */
+export function formatCooldownWait(waitMs: number): string {
+  const totalSeconds = Math.ceil(waitMs / 1000);
+  if (totalSeconds < 60) return `${totalSeconds} 秒`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds === 0 ? `${minutes} 分钟` : `${minutes} 分 ${seconds} 秒`;
+}
+
 export const handleFightMonster = (ctx: HandlerCtx, monsterId: string) => {
-  const monster = MONSTERS_CATALOG.find((m) => m.id === monsterId) ?? MONSTERS_CATALOG[0];
+  // 审计 3-L14：未知怪物 id 不再静默回退到首只怪（UI 只列出真实怪物）。
+  const monster = MONSTERS_CATALOG.find((m) => m.id === monsterId);
+  if (!monster) return;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const d = computeDerivedStats(prev);
@@ -117,16 +137,27 @@ export const handleFightMonster = (ctx: HandlerCtx, monsterId: string) => {
 
 export const handleDrawTreasure = (ctx: HandlerCtx, ): string => {
   if (ctx.state.spiritStones < 90) return "灵石不足 90 枚。";
-  const rolled = rollSpiritTreasure();
+  // 审计 3-H3：抽池按境界过滤，只抽 minRealmIndex ≤ 当前境界的灵宝；
+  // 权重按过滤后的池子重归一化（rollSpiritTreasure 内处理，单件权重不动）。
+  const rolled = rollSpiritTreasure(ctx.state.realmIndex);
   const alreadyOwned = Boolean((ctx.state.treasures ?? {})[rolled.id]);
+  const owned = (ctx.state.treasures ?? {})[rolled.id];
+  // 审计 2-中-6：重复得宝升 1 级同样受 +9 重封顶约束。已至 +9 重的灵宝再抽中时
+  // 本次寻宝不耗灵石（不扣费、不升重），避免“付 90 灵石却毫无所得”。
+  if (owned && owned.level >= MAX_TREASURE_LEVEL) {
+    return `天机寻宝再获【${rolled.rarity} · ${rolled.name}】，其重数已至 +${MAX_TREASURE_LEVEL} 重极致，灵粹未聚，本次寻宝不耗灵石。`;
+  }
+  const newLevel = owned ? Math.min(MAX_TREASURE_LEVEL, owned.level + 1) : 1;
   const equippedCount = Object.values(ctx.state.treasures ?? {}).filter((t) => t.equipped).length;
   const msg = alreadyOwned
-    ? `天机寻宝再获【${rolled.rarity} · ${rolled.name}】，化作灵粹助其升至 ${(ctx.state.treasures[rolled.id]?.level ?? 1) + 1} 重！`
+    ? `天机寻宝再获【${rolled.rarity} · ${rolled.name}】，化作灵粹助其升至 ${newLevel} 重！${newLevel >= MAX_TREASURE_LEVEL ? `（已臻 +${MAX_TREASURE_LEVEL} 重极致）` : ""}`
     : `祥云散尽，恭喜觅得【${rolled.rarity} · ${rolled.name}】！`;
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const cur = prev.treasures[rolled.id];
+    // 写时复核 +9 上限（快照已校验，此处防 stale 快照越过上限）。
+    if (cur && cur.level >= MAX_TREASURE_LEVEL) return prev;
     return withChronicle(
       {
         ...prev,
@@ -134,7 +165,7 @@ export const handleDrawTreasure = (ctx: HandlerCtx, ): string => {
         treasures: {
           ...prev.treasures,
           [rolled.id]: cur
-            ? { ...cur, level: cur.level + 1 }
+            ? { ...cur, level: Math.min(MAX_TREASURE_LEVEL, cur.level + 1) }
             : { treasureId: rolled.id, level: 1, equipped: equippedCount < 3 },
         },
       },
@@ -178,20 +209,26 @@ export const handleUpgradeTreasure = (ctx: HandlerCtx, treasureId: string): stri
   const def = SPIRIT_TREASURES_CATALOG.find((t) => t.id === treasureId);
   const owned = ctx.state.treasures[treasureId];
   if (!def || !owned) return "尚未拥有该灵宝。";
+  // 审计 2-中-6：灵宝等级封顶 +9（与表格一致）；到上限后温养拒绝，不扣灵石。
+  if (owned.level >= MAX_TREASURE_LEVEL) {
+    return `【${def.name}】已至 +${MAX_TREASURE_LEVEL} 重极致，无法再温养。`;
+  }
   const cost = owned.level * 65;
   if (ctx.state.spiritStones < cost) return `灵石不足 ${cost} 枚。`;
-  const msg = `以灵石温养【${def.name}】，灵宝升至 ${owned.level + 1} 重！`;
+  const msg = `以灵石温养【${def.name}】，灵宝升至 ${owned.level + 1} 重！${owned.level + 1 >= MAX_TREASURE_LEVEL ? `（已臻 +${MAX_TREASURE_LEVEL} 重极致）` : ""}`;
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const cur = prev.treasures[treasureId];
     if (!cur) return prev;
+    // 写时复核 +9 上限（快照已校验，此处防 stale 快照越过上限）。
+    if (cur.level >= MAX_TREASURE_LEVEL) return prev;
     return withChronicle(
       {
         ...prev,
         spiritStones: prev.spiritStones - cost,
         treasures: {
           ...prev.treasures,
-          [treasureId]: { ...cur, level: cur.level + 1 },
+          [treasureId]: { ...cur, level: Math.min(MAX_TREASURE_LEVEL, cur.level + 1) },
         },
       },
       "灵宝",
@@ -331,11 +368,11 @@ export const handleExploreAncientRuin = (ctx: HandlerCtx,
   }
 
   const now = Date.now();
-  const waitMs = 12_000 - (now - (ctx.state.lastRuinAt ?? 0));
+  const waitMs = ANCIENT_RUIN_COOLDOWN_MS - (now - (ctx.state.lastRuinAt ?? 0));
   if (waitMs > 0) {
     return {
       result: null,
-      summary: `古禁阵纹波动未平，请于 ${Math.ceil(waitMs / 1000)} 秒后再行勘探。`,
+      summary: `古禁阵纹波动未平，请于 ${formatCooldownWait(waitMs)} 后再行勘探。`,
     };
   }
 
@@ -392,7 +429,11 @@ export const handleExploreAncientRuin = (ctx: HandlerCtx,
     const updated: PlayerState = {
       ...prev,
       spiritStones: prev.spiritStones - cost + result.stonesGained,
-      cultivation: prev.cultivation + result.cultivationGained,
+      // 审计 1-M1/2-中-4：遗址修为同样过 1.25× 境界上限，防超限囤积致云同步拒收。
+      cultivation: capCultivationToRealm(
+        prev.cultivation + result.cultivationGained,
+        REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+      ),
       insight: prev.insight + result.insightGained,
       hp: hpRemaining,
       lastRuinAt: now,
@@ -421,11 +462,11 @@ export const handleExploreSecretRealm = (ctx: HandlerCtx,
     return { result: null, summary: `修为尚浅，需达到【${realm.realmRequirementLabel}】方可破禁入内。` };
   }
   const now = Date.now();
-  const waitMs = 15_000 - (now - (ctx.state.lastSecretRealmAt ?? 0));
+  const waitMs = SECRET_REALM_COOLDOWN_MS - (now - (ctx.state.lastSecretRealmAt ?? 0));
   if (waitMs > 0) {
     return {
       result: null,
-      summary: `秘境空间阵纹尚在余震，请于 ${Math.ceil(waitMs / 1000)} 秒后再行破禁。`,
+      summary: `秘境空间阵纹尚在余震，请于 ${formatCooldownWait(waitMs)} 后再行破禁。`,
     };
   }
   if (ctx.state.spiritStones < realm.entryCostStones) {
@@ -441,7 +482,8 @@ export const handleExploreSecretRealm = (ctx: HandlerCtx,
   let rolledTreasureName: string | null = null;
   let rolledTreasureId: string | null = null;
   if (treasureRolled) {
-    const rolled = rollSpiritTreasure();
+    // 审计 3-H3 遗留：秘境免费感召与抽奖同口径，按境界过滤灵宝池。
+    const rolled = rollSpiritTreasure(ctx.state.realmIndex);
     rolledTreasureId = rolled.id;
     rolledTreasureName = rolled.name;
     result.treasureFound = rolled.name;
@@ -472,7 +514,8 @@ export const handleExploreSecretRealm = (ctx: HandlerCtx,
     if (rolledTreasureId) {
       const existing = nextTreasures[rolledTreasureId];
       if (existing) {
-        nextTreasures[rolledTreasureId] = { ...existing, level: existing.level + 1 };
+        // 审计 2-中-6：秘境感召的重复灵宝同样受 +9 重封顶约束。
+        nextTreasures[rolledTreasureId] = { ...existing, level: Math.min(MAX_TREASURE_LEVEL, existing.level + 1) };
       } else {
         const equippedCount = Object.values(nextTreasures).filter((t) => t.equipped).length;
         nextTreasures[rolledTreasureId] = {
@@ -492,7 +535,11 @@ export const handleExploreSecretRealm = (ctx: HandlerCtx,
     const updated: PlayerState = {
       ...prev,
       spiritStones: prev.spiritStones - realm.entryCostStones + result.stonesGained,
-      cultivation: prev.cultivation + result.cultivationGained,
+      // 审计 1-M1/2-中-4：秘境修为同样过 1.25× 境界上限，防超限囤积致云同步拒收。
+      cultivation: capCultivationToRealm(
+        prev.cultivation + result.cultivationGained,
+        REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+      ),
       insight: prev.insight + result.insightGained,
       hp: hpRemaining,
       lastSecretRealmAt: now,
@@ -550,16 +597,40 @@ export const handleChallengeTrialFloor = (ctx: HandlerCtx,
   const targetFloor = currentFloor + 1;
   const floorDef = getTrialFloorDef(groundId, targetFloor);
   const report = simulateTowerBattle(ctx.state, ctx.derived, floorDef);
-  let summary = "";
 
   if (report.victory) {
     inkAudio.playPentatonicAscend();
-    const extraDrops: string[] = [];
+    // 审计 3-M4：首通奖励文案须在 updater 外由快照算出（同 3-H2 根因）——旧实现
+    // 把 summary 写在 updater 内，React 19 下返回时恒为空串，只能靠兜底文案，
+    // 灵宝/丹药明细恒丢失。灵宝抽取与是否已拥有均由快照判定，updater 内只
+    // 按定案执行升级/入库。
     let rolledTreasureId: string | null = null;
     if (floorDef.firstClearTreasure) {
-      rolledTreasureId = rollSpiritTreasure().id;
+      // 审计 3-H3 遗留：试炼首通免费感召与抽奖同口径，按境界过滤灵宝池。
+      rolledTreasureId = rollSpiritTreasure(ctx.state.realmIndex).id;
     }
     const insightBonus = groundId === "illusion_realm" ? 3 : groundId === "thunder_abyss" ? 1 : 0;
+    const extraDrops: string[] = [];
+    if (rolledTreasureId) {
+      const tDef = SPIRIT_TREASURES_CATALOG.find((t) => t.id === rolledTreasureId);
+      if (tDef) {
+        const existing = (ctx.state.treasures ?? {})[rolledTreasureId];
+        extraDrops.push(
+          existing && existing.level >= MAX_TREASURE_LEVEL
+            ? `灵宝【${tDef.name}】已至 +${MAX_TREASURE_LEVEL} 重极致`
+            : existing
+              ? `灵宝【${tDef.name}】精粹+1重`
+              : `先天灵宝【${tDef.name}】`
+        );
+      }
+    }
+    if (floorDef.firstClearItemId && ITEMS_CATALOG[floorDef.firstClearItemId]) {
+      extraDrops.push(ITEMS_CATALOG[floorDef.firstClearItemId].name);
+    }
+    const bonusText = extraDrops.length > 0 ? `，并获赠${extraDrops.join("、")}` : "";
+    const summary = `攻破${groundDef.name}【${floorDef.name}】，击败${floorDef.guardianName}！首通获灵石 +${floorDef.firstClearStones}、修为 +${floorDef.firstClearCultivation}${
+      insightBonus > 0 ? `、悟性 +${insightBonus}` : ""
+    }${bonusText}。`;
 
     ctx.setGameState((prev) => {
       if (!prev) return prev;
@@ -573,8 +644,8 @@ export const handleChallengeTrialFloor = (ctx: HandlerCtx,
         if (tDef) {
           const existing = nextTreasures[rolledTreasureId];
           if (existing) {
-            nextTreasures[rolledTreasureId] = { ...existing, level: existing.level + 1 };
-            extraDrops.push(`灵宝【${tDef.name}】精粹+1重`);
+            // 审计 2-中-6：试炼首通的重复灵宝同样受 +9 重封顶约束。
+            nextTreasures[rolledTreasureId] = { ...existing, level: Math.min(MAX_TREASURE_LEVEL, existing.level + 1) };
           } else {
             const equippedCount = Object.values(nextTreasures).filter((t) => t.equipped).length;
             nextTreasures[rolledTreasureId] = {
@@ -582,19 +653,10 @@ export const handleChallengeTrialFloor = (ctx: HandlerCtx,
               level: 1,
               equipped: equippedCount < 3,
             };
-            extraDrops.push(`先天灵宝【${tDef.name}】`);
           }
         }
       }
-      if (floorDef.firstClearItemId && ITEMS_CATALOG[floorDef.firstClearItemId]) {
-        extraDrops.push(ITEMS_CATALOG[floorDef.firstClearItemId].name);
-      }
 
-      const bonusText = extraDrops.length > 0 ? `，并获赠${extraDrops.join("、")}` : "";
-      const msg = `攻破${groundDef.name}【${floorDef.name}】，击败${floorDef.guardianName}！首通获灵石 +${floorDef.firstClearStones}、修为 +${floorDef.firstClearCultivation}${
-        insightBonus > 0 ? `、悟性 +${insightBonus}` : ""
-      }${bonusText}。`;
-      summary = msg;
       const nextTrialFloors = {
         ...(prev.trialFloors ?? {}),
         [groundId]: targetFloor,
@@ -604,22 +666,23 @@ export const handleChallengeTrialFloor = (ctx: HandlerCtx,
         towerFloor: groundId === "demon_tower" ? targetFloor : prev.towerFloor,
         trialFloors: nextTrialFloors,
         spiritStones: prev.spiritStones + floorDef.firstClearStones,
-        cultivation: prev.cultivation + floorDef.firstClearCultivation,
+        // 审计 1-M1：试炼首通修为同样过 1.25× 境界上限，防超限囤积致云同步拒收。
+        cultivation: capCultivationToRealm(
+          prev.cultivation + floorDef.firstClearCultivation,
+          REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+        ),
         insight: prev.insight + insightBonus,
         hp: report.hpRemaining,
         inventory: nextInv,
         treasures: nextTreasures,
       };
-      return withChronicle(updated, groundId === "demon_tower" ? "闯塔" : "试炼", msg, 0);
+      return withChronicle(updated, groundId === "demon_tower" ? "闯塔" : "试炼", summary, 0);
     });
 
-    if (!summary) {
-      summary = `攻破【${floorDef.name}】，首通获灵石 +${floorDef.firstClearStones}、修为 +${floorDef.firstClearCultivation}！`;
-    }
     return { report, summary };
   } else {
     inkAudio.playChime(220, 0.22);
-    summary = `未能攻克${groundDef.name}【${floorDef.name}】守关者 ${floorDef.guardianName}，不妨先温养法宝或打通奇经八脉后再战！`;
+    const summary = `未能攻克${groundDef.name}【${floorDef.name}】守关者 ${floorDef.guardianName}，不妨先温养法宝或打通奇经八脉后再战！`;
     ctx.setGameState((prev) =>
       prev ? { ...prev, hp: Math.max(15, Math.floor(ctx.derived.effectiveMaxHp * 0.45)) } : prev
     );

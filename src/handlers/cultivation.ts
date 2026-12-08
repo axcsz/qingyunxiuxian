@@ -20,10 +20,14 @@ import {
 } from "../types/game";
 import {
   CAVE_ARRAY_BONUS_CAP,
+  capCultivationToRealm,
   computeDerivedStats,
+  cultivationPillCooldownMs,
   meditationSecondsCultivation,
+  PILL_TOXICITY_BLOCK_THRESHOLD,
   realmScaledCultivation,
 } from "../utils/gameCalculations";
+import { pillGradeOf } from "../utils/pillGrade";
 import {
   QUALITY_ORDER,
   effectivePillQualityCounts,
@@ -36,79 +40,106 @@ import { withChronicle } from "../utils/chronicle";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
 
+/** 奇遇冷却 90 秒（与 ArenaExplore 的 UI 按钮禁用同一口径；handler 侧设防，见 6-中-7）。 */
+export const ENCOUNTER_COOLDOWN_MS = 90_000;
+
 export const handleResolveEncounter = (ctx: HandlerCtx, 
   encounter: ActiveEncounter,
   choice: EncounterChoice
 ): string => {
   inkAudio.playChime(659.25, 0.22);
   const now = Date.now();
+  // 审计 6-中-7：奇遇 90 秒冷却 handler 内设防（UI 按钮禁用只是第一道防线）。
+  const encounterWaitMs = ENCOUNTER_COOLDOWN_MS - (now - (ctx.state.lastEncounterAt ?? 0));
+  if (encounterWaitMs > 0) {
+    return `奇遇余韵未散，请于 ${Math.ceil(encounterWaitMs / 1000)} 秒后再行寻访。`;
+  }
   let itemNote = "";
+  let rewardItemId: string | null = null;
+  // 审计 3-M4：奖励备注须在 updater 外由快照算出（同 3-H2 根因）——旧实现把
+  // itemNote 写在 updater 内再同步返回，React 19 下“获得【…】/结识道友”
+  // 的备注恒丢失。亲和分支的随机判定也在 updater 外一次定案，updater 内
+  // 只按定案执行，不再掷骰（数值与概率口径未动）。
+  if (choice.rewardType !== "none" && choice.rewardName) {
+    const matched = Object.values(ITEMS_CATALOG).find((i) => i.name === choice.rewardName);
+    if (matched) {
+      rewardItemId = matched.id;
+      itemNote = `，获得【${matched.name}】`;
+    } else if (choice.rewardType === "herb") {
+      rewardItemId = "herb_dewgrass";
+      itemNote = "，获得【凝露草】";
+    } else if (choice.rewardType === "ore") {
+      rewardItemId = "ore_black_iron";
+      itemNote = "，获得【玄铁精金】";
+    } else if (choice.rewardType === "pill") {
+      rewardItemId = "pill_gather_qi";
+      itemNote = "，获得【聚气丹】";
+    }
+  }
+
+  type AffinityPlan =
+    | {
+        kind: "create";
+        created: ReturnType<typeof generateDynamicCompanion>;
+      }
+    | { kind: "boost"; companionId: string; canAdvance: boolean }
+    | null;
+  let affinityPlan: AffinityPlan = null;
+  if (choice.rewardType === "affinity") {
+    const profiles = ctx.state.companionProfiles ?? {};
+    const keys = Object.keys(ctx.state.companions);
+    if (Object.keys(profiles).length < 12 && (keys.length === 0 || Math.random() < 0.6)) {
+      const existingNames = new Set(Object.values(profiles).map((c) => c.name));
+      const created = generateDynamicCompanion(ctx.state.realmIndex, encounter.region, existingNames);
+      affinityPlan = { kind: "create", created };
+      itemNote = `，并结识新道友【${created.profile.name}】`;
+    } else if (keys.length > 0) {
+      const randKey = keys[Math.floor(Math.random() * keys.length)];
+      const target = ctx.state.companions[randKey];
+      const canAdvance =
+        (target?.realmIndex ?? 0) < Math.min(REALM_STAGES.length - 1, ctx.state.realmIndex + 1) &&
+        Math.random() < 0.5;
+      affinityPlan = { kind: "boost", companionId: randKey, canAdvance };
+      const compName = profiles[randKey]?.name ?? "道友";
+      itemNote = `，与【${compName}】羁绊 +12${canAdvance ? "（对方亦趁势破境）" : ""}`;
+    }
+  }
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const d = computeDerivedStats(prev);
     const nextInventory = { ...prev.inventory };
 
-    if (choice.rewardType !== "none" && choice.rewardName) {
-      const matched = Object.values(ITEMS_CATALOG).find((i) => i.name === choice.rewardName);
-      if (matched) {
-        nextInventory[matched.id] = (nextInventory[matched.id] ?? 0) + 1;
-        itemNote = `，获得【${matched.name}】`;
-      } else if (choice.rewardType === "herb") {
-        nextInventory.herb_dewgrass = (nextInventory.herb_dewgrass ?? 0) + 1;
-        itemNote = "，获得【凝露草】";
-      } else if (choice.rewardType === "ore") {
-        nextInventory.ore_black_iron = (nextInventory.ore_black_iron ?? 0) + 1;
-        itemNote = "，获得【玄铁精金】";
-      } else if (choice.rewardType === "pill") {
-        nextInventory.pill_gather_qi = (nextInventory.pill_gather_qi ?? 0) + 1;
-        itemNote = "，获得【聚气丹】";
-      }
+    if (rewardItemId) {
+      nextInventory[rewardItemId] = (nextInventory[rewardItemId] ?? 0) + 1;
     }
 
     let nextProfiles = { ...(prev.companionProfiles ?? {}) };
     const nextCompanions = { ...prev.companions };
-    if (choice.rewardType === "affinity") {
-      const keys = Object.keys(nextCompanions);
-      if (Object.keys(nextProfiles).length < 12 && (keys.length === 0 || Math.random() < 0.6)) {
-        const existingNames = new Set(Object.values(nextProfiles).map((c) => c.name));
-        const created = generateDynamicCompanion(
-          prev.realmIndex,
-          encounter.region,
-          existingNames
-        );
-        nextProfiles = { ...nextProfiles, [created.profile.id]: created.profile };
-        nextCompanions[created.profile.id] = {
-          companionId: created.profile.id,
-          affinity: 26,
-          realmIndex: created.initialRealmIndex,
-          isDaoPartner: false,
-          lastMood: "投契",
-          history: [
-            {
-              role: "companion" as const,
-              text: `于【${encounter.region}】萍水相逢，与道友一见如故，他日江湖再会！`,
-            },
-          ],
+    if (affinityPlan?.kind === "create") {
+      const created = affinityPlan.created;
+      nextProfiles = { ...nextProfiles, [created.profile.id]: created.profile };
+      nextCompanions[created.profile.id] = {
+        companionId: created.profile.id,
+        affinity: 26,
+        realmIndex: created.initialRealmIndex,
+        isDaoPartner: false,
+        lastMood: "投契",
+        history: [
+          {
+            role: "companion" as const,
+            text: `于【${encounter.region}】萍水相逢，与道友一见如故，他日江湖再会！`,
+          },
+        ],
+      };
+    } else if (affinityPlan?.kind === "boost") {
+      const target = nextCompanions[affinityPlan.companionId];
+      if (target) {
+        nextCompanions[affinityPlan.companionId] = {
+          ...target,
+          affinity: target.affinity + 12,
+          realmIndex: affinityPlan.canAdvance ? (target.realmIndex ?? 0) + 1 : target.realmIndex ?? 0,
         };
-        itemNote = `，并结识新道友【${created.profile.name}】`;
-      } else if (keys.length > 0) {
-        const randKey = keys[Math.floor(Math.random() * keys.length)];
-        const target = nextCompanions[randKey];
-        if (target) {
-          const canAdvance =
-            (target.realmIndex ?? 0) < Math.min(REALM_STAGES.length - 1, prev.realmIndex + 1) &&
-            Math.random() < 0.5;
-          nextCompanions[randKey] = {
-            ...target,
-            affinity: target.affinity + 12,
-            realmIndex: canAdvance ? (target.realmIndex ?? 0) + 1 : target.realmIndex ?? 0,
-          };
-          const compDef = nextProfiles[randKey];
-          itemNote = `，与【${compDef?.name ?? "道友"}】羁绊 +12${
-            canAdvance ? "（对方亦趁势破境）" : ""
-          }`;
-        }
       }
     }
 
@@ -125,7 +156,11 @@ export const handleResolveEncounter = (ctx: HandlerCtx,
 
     const updated: PlayerState = {
       ...prev,
-      cultivation: Math.max(0, prev.cultivation + scaledCultivationDelta),
+      // 审计 1-M1/2-中-4/6-低-17：奇遇修为同样过 1.25× 境界上限（负值惩罚仍以 0 为下限）。
+      cultivation: capCultivationToRealm(
+        Math.max(0, prev.cultivation + scaledCultivationDelta),
+        d.currentRealm.requiredCultivation
+      ),
       spiritStones: Math.max(0, prev.spiritStones + choice.spiritStonesDelta),
       hp: Math.max(10, Math.min(d.effectiveMaxHp, prev.hp + choice.hpDelta)),
       insight: Math.max(1, prev.insight + choice.insightDelta),
@@ -271,6 +306,29 @@ export const handleUseItem = (
   const toxMult = useQuality ? qualityToxicityMultiplier(useQuality) : 1;
   const scaledToxicity = Math.round((item.toxicity ?? 0) * toxMult);
 
+  // 审计 2-高-1b：丹毒 ≥200 时禁止服丹，直至自然衰减（-1/分钟）到 200 以下；
+  // 解毒类丹药（负丹毒）是泄压阀，不拦截；灵草等非丹药亦不拦截。
+  if (
+    item.category === "pill" &&
+    scaledToxicity >= 0 &&
+    (state.pillToxicity ?? 0) >= PILL_TOXICITY_BLOCK_THRESHOLD
+  ) {
+    return "丹毒已满（200），经脉壅塞难承药力，暂不可服丹；待丹毒自然衰减至 200 以下，或服解毒类丹药化解后，再行服食。";
+  }
+
+  // 审计 2-高-1a：修为丹共用服丹冷却——游戏无日周期，用实时冷却替代表格“每日 1–3 颗”
+  // （报告口径每颗 10–30 分钟，按品阶 10–26 分钟）；换丹轮服不能绕过。
+  const isCultivationPill =
+    item.category === "pill" && ((item.cultivationPct ?? 0) > 0 || (item.creationRolls ?? 0) > 0);
+  const usePillGrade = item.category === "pill" ? pillGradeOf(item) : 1;
+  if (isCultivationPill) {
+    const cooldownMs = cultivationPillCooldownMs(usePillGrade);
+    const waitMs = cooldownMs - (now - (state.lastCultivationPillAt ?? 0));
+    if (waitMs > 0) {
+      return `药力尚在炼化，修为丹需 ${Math.ceil(waitMs / 60000)} 分钟后方可再服（${usePillGrade}品丹冷却 ${cooldownMs / 60000} 分钟）。`;
+    }
+  }
+
   // 毒丹（化功散/断肠丹）：不服食，行囊中使用即“涂毒备战”，下一场刷怪战斗带毒；
   // 新毒替换旧毒（单槽，与战斗增益同口径）。断肠毒按品质缩放（下 4%/中 5%/上 6.5%/极 9%），封印为二元效果不缩放。
   const armedPoison = item.poisonKind
@@ -414,7 +472,8 @@ export const handleUseItem = (
     return withChronicle(
       {
         ...prev,
-        cultivation: prev.cultivation + cultAdd,
+        // 审计 1-M1/2-中-4：服丹修为同样过 1.25× 境界上限，防超限囤积致云同步拒收。
+        cultivation: capCultivationToRealm(prev.cultivation + cultAdd, d.currentRealm.requiredCultivation),
         hp: Math.min(d.effectiveMaxHp, prev.hp + hpAdd),
         insight: prev.insight + insightAdd,
         maxLifespan: prev.maxLifespan + lifespanAdd,
@@ -429,6 +488,8 @@ export const handleUseItem = (
         armedPoison: armedPoison ?? prev.armedPoison,
         faceFixedAge: item.faceFreeze ? Math.floor(prev.ageYears) : prev.faceFixedAge,
         pillUseCounts: nextCounts,
+        // 修为丹服下即起冷却戳（非修为丹不触动）。
+        lastCultivationPillAt: isCultivationPill ? now : prev.lastCultivationPillAt,
         bonusMaxHpPct: Math.min(30, (prev.bonusMaxHpPct ?? 0) + bonusHpGain),
       },
       "修行",
@@ -447,6 +508,11 @@ export const handleUseRevivePill = (ctx: HandlerCtx): string => {
   if (!item || (ctx.state.inventory[pillId] ?? 0) <= 0) return "行囊中已无九转还魂丹。";
   const used = (ctx.state.pillUseCounts ?? {})[pillId] ?? 0;
   if (used >= 3) return "九转还魂丹一生仅可服用 3 颗，此身缘分已尽。";
+  // 审计 6-R2（已验证：原 handler 无寿尽校验）：还魂丹只在确实寿尽时可用；
+  // 未寿尽时拒绝（真仙长生者永不寿尽，同样不可服）。
+  if (ctx.derived.isInfiniteLifespan || ctx.state.ageYears < ctx.state.maxLifespan) {
+    return "寿元未尽，【九转还魂丹】唯有寿元耗尽、坐化之际方可服下。";
+  }
   const msg = "寿元耗尽之际服下【九转还魂丹】，九转还魂、再续仙缘：寿元 +50 年，气血回至五成！";
   ctx.setGameState((prev) => {
     if (!prev) return prev;
@@ -649,7 +715,11 @@ export const handleClaimMainStory = (ctx: HandlerCtx, nodeId: string, choiceId?:
     }
     const updated: PlayerState = {
       ...prev,
-      cultivation: prev.cultivation + rewardCultivation,
+      // 审计 1-M1/6-低-17：主线修为同样过 1.25× 境界上限，防超限囤积致云同步拒收。
+      cultivation: capCultivationToRealm(
+        prev.cultivation + rewardCultivation,
+        REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+      ),
       spiritStones: prev.spiritStones + rewardStones,
       insight: prev.insight + rewardInsight,
       inventory: nextInventory,

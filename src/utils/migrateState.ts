@@ -168,6 +168,7 @@ export function migrateState(parsed: PlayerState): PlayerState {
     meridians: parsed.meridians ?? {},
     activeFortune: parsed.activeFortune ?? null,
     pillToxicity: Math.min(200, Math.max(0, parsed.pillToxicity ?? 0)),
+    lastCultivationPillAt: parsed.lastCultivationPillAt ?? 0,
     furnaceTierIndex: Math.min(
       FURNACE_TIERS.length - 1,
       Math.max(0, parsed.furnaceTierIndex ?? 0)

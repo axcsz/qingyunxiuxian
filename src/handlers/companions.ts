@@ -9,6 +9,7 @@ import {
   CompanionRelation,
 } from "../types/game";
 import { withChronicle } from "../utils/chronicle";
+import { capCultivationToRealm } from "../utils/gameCalculations";
 import { inkAudio } from "../utils/sound";
 import type { HandlerCtx } from "./types";
 
@@ -91,6 +92,8 @@ export const handleGiftCompanion = (ctx: HandlerCtx, companionId: string, itemId
   const comp = ctx.state.companionProfiles?.[companionId];
   const item = ITEMS_CATALOG[itemId];
   if (!comp || !item) return "赠礼有误。";
+  // 审计 3-L14：赠礼须行囊中确有此物（UI 只列出余量 > 0 的灵物）。
+  if ((ctx.state.inventory[itemId] ?? 0) < 1) return `行囊中已无【${item.name}】可赠。`;
   const isFavored = item.category === comp.favoredCategory;
   const gain = (item.affinityBoost ?? 10) + (isFavored ? 12 : 0);
   const msg = `向${comp.name}赠予【${item.name}】${isFavored ? "（正合心意！）" : ""}，羁绊 +${gain}。`;
@@ -125,7 +128,8 @@ export const handleGiftCompanion = (ctx: HandlerCtx, companionId: string, itemId
 
 export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): string => {
   const comp = ctx.state.companionProfiles?.[companionId];
-  if (!comp) return "";
+  // 审计 3-L14：无此道友时给明确反馈（原返回空串，界面无任何提示）。
+  if (!comp) return "未寻得该道友。";
   const rel = ctx.state.companions[companionId];
   const curCompRealm = rel?.realmIndex ?? 0;
   const canCompLevelUp =
@@ -146,7 +150,11 @@ export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): strin
     return withChronicle(
       {
         ...prev,
-        cultivation: prev.cultivation + cultGain,
+        // 审计 3-M2：切磋修为同样过 1.25× 境界上限。
+        cultivation: capCultivationToRealm(
+          prev.cultivation + cultGain,
+          REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+        ),
         insight: prev.insight + 1,
         companions: {
           ...prev.companions,
@@ -168,8 +176,14 @@ export const handleSparCompanion = (ctx: HandlerCtx, companionId: string): strin
 
 export const handleCoCultivate = (ctx: HandlerCtx, companionId: string): string => {
   const comp = ctx.state.companionProfiles?.[companionId];
-  if (!comp) return "";
+  // 审计 3-L14：无此道友时给明确反馈（原返回空串）。
+  if (!comp) return "未寻得该道友。";
   const rel = ctx.state.companions[companionId];
+  // 审计 3-M2：双修须羁绊 ≥ 80（UI 按钮在羁绊 < 80 时禁用，handler 侧复核；冷却另批）。
+  const affinity = rel?.affinity ?? 0;
+  if (affinity < 80) {
+    return `与${comp.name}羁绊未满 80（当前 ${affinity}），尚不可并肩双修。`;
+  }
   const curCompRealm = rel?.realmIndex ?? 0;
   const canCompLevelUp =
     curCompRealm < Math.min(REALM_STAGES.length - 1, ctx.state.realmIndex + 1) &&
@@ -190,7 +204,11 @@ export const handleCoCultivate = (ctx: HandlerCtx, companionId: string): string 
     return withChronicle(
       {
         ...prev,
-        cultivation: prev.cultivation + cultGain,
+        // 审计 3-M2：双修修为同样过 1.25× 境界上限。
+        cultivation: capCultivationToRealm(
+          prev.cultivation + cultGain,
+          REALM_STAGES[prev.realmIndex]?.requiredCultivation ?? 0
+        ),
         hp: ctx.derived.effectiveMaxHp,
         companions: {
           ...prev.companions,
@@ -217,7 +235,8 @@ export const handleQuickDiscuss = (ctx: HandlerCtx,
   topic: "dao" | "alchemy" | "rumor"
 ): string => {
   const comp = ctx.state.companionProfiles?.[companionId];
-  if (!comp) return "";
+  // 审计 3-L14：无此道友时给明确反馈（原返回空串）。
+  if (!comp) return "未寻得该道友。";
   const rel = ctx.state.companions[companionId];
   const compStage = REALM_STAGES[rel?.realmIndex ?? 0] ?? REALM_STAGES[0];
 

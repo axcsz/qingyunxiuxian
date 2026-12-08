@@ -6,9 +6,11 @@ import {
   DHARMA_GEAR_CATALOG,
   HERB_GARDENS_CATALOG,
   ITEMS_CATALOG,
+  REALM_STAGES,
 } from "../data/cultivationData";
 import {
   PlayerState,
+  ARTIFACT_TIER_INDEX_REFINE_CAP,
 } from "../types/game";
 import {
   MAX_ALCHEMY_LEVEL,
@@ -41,9 +43,42 @@ export const handleBrewPill = (ctx: HandlerCtx, recipeId: string): { success: bo
   // 炼成掷品质（2026-12-07）：丹道等级 + 炼丹炉品级决定下/中/上/极品；一炉同批同品质。
   const pill = ITEMS_CATALOG[recipe.pillId];
   const pillGrade = pill ? pillGradeOf(pill) : 1;
+  // 审计 2-高-1c：配方按境界分段解锁——丹药品阶（1–9 品）须 ≤ 玩家境界档
+  // （炼气 1 档 … 渡劫 9 档，真仙 10 档可炼全部）；开局仅 1 品丹方可用。
+  if (pillGrade > ctx.derived.currentRealm.tier) {
+    const needMajor =
+      REALM_STAGES.find((s) => s.tier === pillGrade)?.major ?? `第 ${pillGrade} 档境界`;
+    return {
+      success: false,
+      message: `【${recipe.name}】乃 ${pillGrade}品丹方，需境界达到【${needMajor}】方可参悟炼制。`,
+    };
+  }
   const quality = success
     ? rollPillQuality(ctx.state.alchemyLevel, recipe.minAlchemyLevel, ctx.state.furnaceTierIndex)
     : "中品";
+  // 审计 1-H2：成丹前校验丹道等级、材料数量、灵石余额，任一不满足即拒绝（不扣材料/灵石）。
+  if (ctx.state.alchemyLevel < recipe.minAlchemyLevel) {
+    return {
+      success: false,
+      message: `【${recipe.name}】需丹道 ${recipe.minAlchemyLevel} 阶方可炼制，当前丹道 ${ctx.state.alchemyLevel} 阶。`,
+    };
+  }
+  const missingIng = recipe.ingredients.find(
+    (ing) => (ctx.state.inventory[ing.itemId] ?? 0) < ing.count
+  );
+  if (missingIng) {
+    const itemName = ITEMS_CATALOG[missingIng.itemId]?.name ?? missingIng.itemId;
+    return {
+      success: false,
+      message: `炼制【${recipe.name}】缺【${itemName}】（需 ${missingIng.count}，现有 ${ctx.state.inventory[missingIng.itemId] ?? 0}）。`,
+    };
+  }
+  if (ctx.state.spiritStones < recipe.spiritStoneCost) {
+    return {
+      success: false,
+      message: `炼制【${recipe.name}】需 ${recipe.spiritStoneCost} 枚灵石，当前灵石不足。`,
+    };
+  }
   // 丹雷劫（7 品及以上）：成丹后按境界档与品阶之差判定，失败则丹毁人伤。
   const tribulationHit = success && pillGrade >= 7;
   const tribulationPassed = tribulationHit
@@ -209,17 +244,55 @@ export const handleRefineArtifact = (ctx: HandlerCtx,
     ore_meteor_iron: { stones: 180, atk: 65, def: 35, lvl: 3, ward: 4, tierUp: true },
   };
   const cfg = costMap[oreId];
+  // 审计 1-H3：精炼前校验矿石与灵石，扣费后再结算（等级上限由精炼封顶一批做）。
+  const oreName = ITEMS_CATALOG[oreId]?.name ?? oreId;
+  if ((ctx.state.inventory[oreId] ?? 0) < 1) {
+    return { success: false, message: `精炼需消耗 1 枚【${oreName}】，行囊中暂无。` };
+  }
+  if (ctx.state.spiritStones < cfg.stones) {
+    return { success: false, message: `精炼需 ${cfg.stones} 枚灵石，当前灵石不足。` };
+  }
+  // 审计 2-中-6 / 3-L1：精炼按品阶封顶（凡器+3 / 灵器+5 / 法宝+7 / 古宝+9 / 仙器+12，
+  // 见 ARTIFACT_TIER_INDEX_REFINE_CAP）。非晋升精炼不得超过本阶上限；陨铁晋升品阶时
+  // 重数以新品阶上限为限（多余部分不累计）——否则在低阶练满后将永远无法晋升（新上限
+  // 每阶只 +2，重数一次 +3）。到上限后拒绝并明示上限与晋升出路。
+  const curTier = ctx.state.artifact.tierIndex;
+  const nextTier = cfg.tierUp
+    ? Math.min(ARTIFACT_TIER_NAMES.length - 1, curTier + 1)
+    : curTier;
+  const cap = ARTIFACT_TIER_INDEX_REFINE_CAP[nextTier] ?? 12;
+  const curLevel = ctx.state.artifact.level;
+  const isTierUp = cfg.tierUp && nextTier > curTier;
+  if (!isTierUp && curLevel + cfg.lvl > cap) {
+    const tierName = ARTIFACT_TIER_NAMES[curTier];
+    return {
+      success: false,
+      message:
+        curTier < ARTIFACT_TIER_NAMES.length - 1
+          ? `【${ctx.state.artifact.name}】已至【${tierName}】+${cap} 重上限，无法再以此法精炼；以太乙陨铁重铸可晋升品阶、抬高上限。`
+          : `【${ctx.state.artifact.name}】已至仙器 +${cap} 重极致，无法再精炼。`,
+    };
+  }
+  const newLevel = isTierUp ? Math.min(curLevel + cfg.lvl, cap) : curLevel + cfg.lvl;
+  const clampedNote =
+    isTierUp && newLevel < curLevel + cfg.lvl
+      ? `灵纹已臻新品阶 +${cap} 重上限。`
+      : "";
   const msg = cfg.tierUp
-    ? `地火融铸太乙陨铁，本命法宝【${ctx.state.artifact.name}】灵光暴涨，品阶晋升！`
+    ? `地火融铸太乙陨铁，本命法宝【${ctx.state.artifact.name}】灵光暴涨，品阶晋升！${clampedNote}`
     : `本命法宝【${ctx.state.artifact.name}】吸纳矿精，攻伐与护体威能再进一层！`;
 
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const nextInv = { ...prev.inventory };
     nextInv[oreId] = Math.max(0, (nextInv[oreId] ?? 0) - 1);
-    const nextTier = cfg.tierUp
+    const prevNextTier = cfg.tierUp
       ? Math.min(ARTIFACT_TIER_NAMES.length - 1, prev.artifact.tierIndex + 1)
       : prev.artifact.tierIndex;
+    const prevCap = ARTIFACT_TIER_INDEX_REFINE_CAP[prevNextTier] ?? 12;
+    const prevIsTierUp = cfg.tierUp && prevNextTier > prev.artifact.tierIndex;
+    // 写时复核上限（快照已校验，此处防 stale 快照越过上限）：非晋升精炼超限则不执行。
+    if (!prevIsTierUp && prev.artifact.level + cfg.lvl > prevCap) return prev;
 
     const updated: PlayerState = {
       ...prev,
@@ -227,8 +300,10 @@ export const handleRefineArtifact = (ctx: HandlerCtx,
       inventory: nextInv,
       artifact: {
         ...prev.artifact,
-        tierIndex: nextTier,
-        level: prev.artifact.level + cfg.lvl,
+        tierIndex: prevNextTier,
+        level: prevIsTierUp
+          ? Math.min(prev.artifact.level + cfg.lvl, prevCap)
+          : prev.artifact.level + cfg.lvl,
         attackBonus: prev.artifact.attackBonus + cfg.atk,
         defenseBonus: prev.artifact.defenseBonus + cfg.def,
         tribulationWard: prev.artifact.tribulationWard + cfg.ward,
@@ -241,9 +316,18 @@ export const handleRefineArtifact = (ctx: HandlerCtx,
   return { success: true, message: msg };
 };
 
-export const handleBuyItem = (ctx: HandlerCtx, itemId: string) => {
+export const handleBuyItem = (ctx: HandlerCtx, itemId: string): { success: boolean; message: string } => {
   const item = ITEMS_CATALOG[itemId];
-  if (!item) return;
+  if (!item) return { success: false, message: "未寻得此物。" };
+  // 审计 4-中-12：购买失败须返回明确原因——旧实现灵石不足时静默 return prev，
+  // 组件却照常显示“购买成功”（假成功文案）。此处先由快照校验，失败直接返回
+  // 原因；成功文案同样由快照算出，不依赖 updater。
+  if (ctx.state.spiritStones < item.price) {
+    return {
+      success: false,
+      message: `灵石不足 ${item.price} 枚（当前 ${ctx.state.spiritStones} 枚），未能购得【${item.name}】。`,
+    };
+  }
   ctx.setGameState((prev) => {
     if (!prev || prev.spiritStones < item.price) return prev;
     return {
@@ -256,6 +340,7 @@ export const handleBuyItem = (ctx: HandlerCtx, itemId: string) => {
     };
   });
   inkAudio.playChime(587.33, 0.16);
+  return { success: true, message: `花费 ${item.price} 灵石购得【${item.name}】。` };
 };
 
 export const handleSellItem = (ctx: HandlerCtx, itemId: string, qty: number): string => {
@@ -263,37 +348,44 @@ export const handleSellItem = (ctx: HandlerCtx, itemId: string, qty: number): st
   const owned = ctx.state.inventory[itemId] ?? 0;
   const sellCount = Math.min(qty, owned);
   if (!item || sellCount <= 0) return "行囊中无此物可售。";
+  // 审计 3-M4：典当结算须在 updater 外由快照算出（同 3-H2 根因）——旧实现把
+  // 到账灵石 totalGain 与品质明细 soldNote 写在 updater 内再同步返回，
+  // React 19 下返回文案里的到账恒为 0。takePillQuality 是纯函数，快照与
+  // updater 内 prev 同值时结果一致；updater 内只按定案执行扣减与入账。
   // 丹药按品质结算：先卖低品质，单价 = 坊市价 × 品质价格倍率 × 0.6（下限 5 灵石）。
   let totalGain = 0;
   let soldNote = "";
+  let nextQualityCounts = ctx.state.pillQualityCounts;
+  if (item.category === "pill") {
+    const { counts, taken } = takePillQuality(
+      ctx.state.pillQualityCounts,
+      ctx.state.inventory,
+      itemId,
+      sellCount,
+      QUALITY_ORDER
+    );
+    nextQualityCounts = counts;
+    for (const t of taken) {
+      totalGain +=
+        Math.max(5, Math.floor(item.price * qualityPriceMultiplier(t.quality) * 0.6)) * t.qty;
+    }
+    soldNote = taken.map((t) => `${t.quality}×${t.qty}`).join("、");
+  } else {
+    totalGain = Math.max(5, Math.floor(item.price * 0.6)) * sellCount;
+  }
+  const msg =
+    item.category === "pill" && soldNote
+      ? `典当【${item.name}】（${soldNote}），获灵石 +${totalGain} 枚。`
+      : `典当【${item.name}】x${sellCount}，获灵石 +${totalGain} 枚。`;
+
   ctx.setGameState((prev) => {
     if (!prev) return prev;
     const curOwned = prev.inventory[itemId] ?? 0;
     const actual = Math.min(sellCount, curOwned);
     if (actual <= 0) return prev;
-    let gain = 0;
-    let nextQualityCounts = prev.pillQualityCounts;
-    if (item.category === "pill") {
-      const { counts, taken } = takePillQuality(
-        prev.pillQualityCounts,
-        prev.inventory,
-        itemId,
-        actual,
-        QUALITY_ORDER
-      );
-      nextQualityCounts = counts;
-      for (const t of taken) {
-        gain +=
-          Math.max(5, Math.floor(item.price * qualityPriceMultiplier(t.quality) * 0.6)) * t.qty;
-      }
-      soldNote = taken.map((t) => `${t.quality}×${t.qty}`).join("、");
-    } else {
-      gain = Math.max(5, Math.floor(item.price * 0.6)) * actual;
-    }
-    totalGain = gain;
     return {
       ...prev,
-      spiritStones: prev.spiritStones + gain,
+      spiritStones: prev.spiritStones + totalGain,
       inventory: {
         ...prev.inventory,
         [itemId]: curOwned - actual,
@@ -302,9 +394,7 @@ export const handleSellItem = (ctx: HandlerCtx, itemId: string, qty: number): st
     };
   });
   inkAudio.playChime(659.25, 0.16);
-  return item.category === "pill" && soldNote
-    ? `典当【${item.name}】（${soldNote}），获灵石 +${totalGain} 枚。`
-    : `典当【${item.name}】x${sellCount}，获灵石 +${totalGain} 枚。`;
+  return msg;
 };
 
 export const handleEquipGear = (ctx: HandlerCtx, gearId: string): string => {

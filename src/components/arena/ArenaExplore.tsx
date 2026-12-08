@@ -14,6 +14,7 @@ import {
 } from "../../types/game";
 import type { DerivedStats } from "../../utils/gameCalculations";
 import { pickRandomEncounterChoice } from "../../utils/encounterRandom";
+import { ENCOUNTER_COOLDOWN_MS } from "../../handlers/cultivation";
 import { Compass, Lock, Sparkles } from "lucide-react";
 
 interface ArenaExploreProps {
@@ -54,8 +55,8 @@ export const ArenaExplore: React.FC<ArenaExploreProps> = ({
   const [encounterResult, setEncounterResult] = useState<EncounterResult | null>(null);
 
   // 第 5 步：奇遇 90 秒冷却（复用占卜 lastDivinationAt 的同款时间戳机制，
-  // 结算时由 handleResolveEncounter 写入 state.lastEncounterAt）。
-  const ENCOUNTER_COOLDOWN_MS = 90_000;
+  // 结算时由 handleResolveEncounter 写入 state.lastEncounterAt；
+  // 冷却值与 handler 共用 ENCOUNTER_COOLDOWN_MS，handler 侧亦设防，见 6-中-7）。
   const [nowMs, setNowMs] = useState(() => Date.now());
   const encounterWaitMs =
     ENCOUNTER_COOLDOWN_MS - (nowMs - (state.lastEncounterAt ?? 0));

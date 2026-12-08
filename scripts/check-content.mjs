@@ -532,6 +532,85 @@ for (const pl of places) {
   check(typeof field(pl, "auraRate") === "number" && field(pl, "auraRate") > 0, `地点灵气倍率为正: ${nm}`);
 }
 
+// ---------- 6. 配方材料可获得性（2026-12-08 审计 2-中-3 / 3-H1 根因 D） ----------
+// 口径：每张配方的每种材料必须至少有一个来源。来源包括：
+//   药圃 HERB_GARDENS_CATALOG.herbs、怪物掉落 MONSTERS_CATALOG.dropItems、
+//   遗址药圃 ANCIENT_RUINS_CATALOG.herbPool、秘境掉落池 SECRET_REALMS_CATALOG.dropPool、
+//   奇遇奖励 LOCAL_ENCOUNTERS.rewardName（按名映射到物品 id，"道友契机"不是物品，跳过）、
+//   主线奖励 MAIN_STORY_NODES.rewardName（按名映射）、
+//   坊市 MARKET_ITEM_IDS（清单在 src/components/AlchemyForgePanel.tsx 的 marketItemIds，
+//   此处为镜像——该文件不归本脚本解析，增减须同步）、
+//   炼丹产物 ALCHEMY_RECIPES.pillId（某丹方的产物可作另一丹方的材料）。
+// 注意：只校验“有无来源”，不校验掉率/权重/境界门槛是否与表格一致；
+// 境界门槛由各来源自身的 minRealmIndex / 怪物 recommendedTier 保证。
+console.log("\n[配方材料可获得性]");
+const itemNameToId = new Map(
+  [...itemSec.matchAll(/id:\s*"([^"]+)",\s*\n\s*name:\s*"([^"]+)"/g)].map((m) => [m[2], m[1]])
+);
+const sourceIds = new Set();
+// 药圃
+const gardenSec = section("HERB_GARDENS_CATALOG");
+for (const gid of allFields(gardenSec, "itemId")) {
+  check(itemIds.has(gid), `药圃条目物品存在: ${gid}`);
+  sourceIds.add(gid);
+}
+// 怪物掉落（掉落存在性已在第 1 节逐条校验，此处只收来源）
+for (const did of allFields(monSec, "itemId")) sourceIds.add(did);
+// 遗址药圃
+const ruinSec = section("ANCIENT_RUINS_CATALOG");
+for (const pool of [...ruinSec.matchAll(/herbPool:\s*\[([^\]]*)\]/g)]) {
+  for (const hid of [...pool[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])) {
+    check(itemIds.has(hid), `遗址药圃物品存在: ${hid}`);
+    sourceIds.add(hid);
+  }
+}
+// 秘境掉落池
+const secretSec = section("SECRET_REALMS_CATALOG");
+for (const did of allFields(secretSec, "itemId")) {
+  check(itemIds.has(did), `秘境掉落物品存在: ${did}`);
+  sourceIds.add(did);
+}
+// 奇遇 / 主线奖励（按名映射）
+for (const rn of allFields(encSec, "rewardName")) {
+  if (rn === "道友契机") continue;
+  const rid = itemNameToId.get(rn);
+  check(!!rid, `奇遇奖励名可映射到物品: ${rn}`);
+  if (rid) sourceIds.add(rid);
+}
+for (const rn of allFields(mainSec, "rewardName")) {
+  const rid = itemNameToId.get(rn);
+  check(!!rid, `主线奖励名可映射到物品: ${rn}`);
+  if (rid) sourceIds.add(rid);
+}
+// 坊市（镜像 AlchemyForgePanel.tsx marketItemIds）
+const MARKET_ITEM_IDS = [
+  "herb_dewgrass", "herb_blood_ginseng", "herb_purple_flower", "herb_azure_vine",
+  "herb_frost_orchid", "herb_sun_fruit", "herb_lingzhi", "herb_ghost_lotus",
+  "ore_black_iron", "ore_star_sand", "ore_meteor_iron", "core_beast", "gift_tea",
+];
+for (const mid of MARKET_ITEM_IDS) {
+  check(itemIds.has(mid), `坊市物品存在: ${mid}`);
+  sourceIds.add(mid);
+}
+// 炼丹产物
+for (const pid of allFields(recipeSec, "pillId")) sourceIds.add(pid);
+// 每张配方的每种材料
+for (const r of recipes) {
+  const rid = field(r, "id");
+  const ings = allFields(r, "itemId");
+  check(ings.length > 0, `丹方有材料: ${rid}`);
+  for (const ing of ings) {
+    check(sourceIds.has(ing), `配方材料有来源: ${rid} -> ${ing}`);
+  }
+}
+// 龙涎（herb_longxian）不得只剩主线一份来源：药圃 / 怪物掉落 / 秘境掉落至少两处
+const longxianKinds = [
+  gardenSec.includes('"herb_longxian"'),
+  monSec.includes('"herb_longxian"'),
+  secretSec.includes('"herb_longxian"'),
+].filter(Boolean).length;
+check(longxianKinds >= 2, "龙涎至少两处可重复来源（药圃/怪物/秘境）", `${longxianKinds} 处`);
+
 // ---------- 汇总 ----------
 console.log(`\n共 ${checks} 项检查，${failures} 项失败。`);
 if (failures > 0) {

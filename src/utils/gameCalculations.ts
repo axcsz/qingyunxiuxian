@@ -158,6 +158,40 @@ export function capCultivationToRealm(cultivation: number, requiredCultivation: 
   return Math.min(requiredCultivation * 1.25, cultivation);
 }
 
+// ================= 丹毒渐进惩罚与服丹冷却（审计 2-高-1、2-低-15，2026-12-08） =================
+// 旧口径是阶梯开关（≥100 修炼 −30%、≥200 突破 −10%），改为每满 50 毒一档渐进：
+// 修炼速度 −10%/档（0/10/20/30/40%），突破成功率 −2%/档（0/2/4/6/8%）。
+/** 丹毒一档 50 点。 */
+export const PILL_TOXICITY_STEP = 50;
+/** 丹毒 200 封顶时禁止服丹（解毒类丹药除外），直至自然衰减到 200 以下。 */
+export const PILL_TOXICITY_BLOCK_THRESHOLD = 200;
+
+/** 丹毒档数：0–49 → 0 档，50–99 → 1 档，……，200 → 4 档。 */
+export function pillToxicitySteps(toxicity: number): number {
+  const t = Math.min(200, Math.max(0, Math.floor(toxicity)));
+  return Math.floor(t / PILL_TOXICITY_STEP);
+}
+
+/** 丹毒对修炼速度的惩罚百分比（0/10/20/30/40）。 */
+export function pillToxicityQiPenaltyPct(toxicity: number): number {
+  return pillToxicitySteps(toxicity) * 10;
+}
+
+/** 丹毒对突破成功率的惩罚百分比（0/2/4/6/8）。 */
+export function pillToxicityTribulationPenaltyPct(toxicity: number): number {
+  return pillToxicitySteps(toxicity) * 2;
+}
+
+/**
+ * 修为丹服丹冷却（审计 2-高-1a）：游戏无日周期，用实时冷却替代表格“每日 1–3 颗”；
+ * 报告口径为每颗 10–30 分钟，按品阶落地——1 品 10 分钟，每高一品 +2 分钟，9 品 26 分钟。
+ * 所有修为丹共用同一冷却戳（lastCultivationPillAt），换丹轮服不能绕过。
+ */
+export function cultivationPillCooldownMs(grade: number): number {
+  const g = Math.min(9, Math.max(1, Math.floor(grade) || 1));
+  return (10 + (g - 1) * 2) * 60_000;
+}
+
 /**
  * 渡劫备服丹：取加成最高的丹药。品质计入加成（取该丹持有品质中最高者 × 效果倍率，
  * 无品质账本的丹按中品计）；跨阶仍衰减为 max(4, round(加成×0.4))。
@@ -395,7 +429,7 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
   const effectiveInsight =
     state.insight + Math.round((state.insight * (activeBuff?.insightPct ?? 0)) / 100);
 
-  // 丹毒（表格“丹毒规则”）：≥100 经脉堵塞，修炼速度 -30%；≥200 走火入魔风险，突破成功率 -10%（见下方渡劫明细）。
+  // 丹毒（表格“丹毒规则”）：渐进惩罚，每满 50 毒一档，修炼速度 −10%/档（见 pillToxicityQiPenaltyPct）。
   const pillToxicity = Math.min(200, Math.max(0, state.pillToxicity ?? 0));
 
   // 第 7 步：聚灵阵等级 ≤50、加成 ≤+3.0 qiMult；升级费随等级递增（见 caveArrayUpgradeCostFor）。
@@ -424,9 +458,9 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
       100 +
     effectiveInsight * 0.008;
 
-  // 丹毒 ≥100 时修炼速度 -30%（经脉堵塞）。
+  // 丹毒渐进惩罚：修炼速度 −10%/档（50 毒起，每 50 毒加一档，满毒 −40%）。
   const qiPerSecond = Number(
-    (baseQi * qiMult * (pillToxicity >= 100 ? 0.7 : 1)).toFixed(1)
+    (baseQi * qiMult * (1 - pillToxicityQiPenaltyPct(pillToxicity) / 100)).toFixed(1)
   );
 
   const rawAttack =
@@ -618,11 +652,12 @@ export function computeDerivedStats(state: PlayerState): DerivedStats {
     });
   }
 
-  // 丹毒 ≥200：走火入魔风险，突破成功率 -10%（自创落地口径；表格只写“有走火入魔风险”）。
-  if (pillToxicity >= 200) {
+  // 丹毒渐进惩罚：突破成功率 −2%/档（50 毒起，每 50 毒加一档，满毒 −8%）。
+  const tribulationToxicityPenalty = pillToxicityTribulationPenaltyPct(pillToxicity);
+  if (tribulationToxicityPenalty > 0) {
     tribulationBreakdown.push({
-      label: "丹毒走火入魔 · 丹毒已满",
-      value: -10,
+      label: `丹毒渐滞 · 丹毒 ${pillToxicity}`,
+      value: -tribulationToxicityPenalty,
     });
   }
 

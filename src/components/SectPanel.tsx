@@ -6,8 +6,10 @@ import { Award, BookOpen, Compass, Shield } from "lucide-react";
 
 interface SectPanelProps {
   state: PlayerState;
-  onJoinSect: (sectId: string) => void;
-  onLeaveSect: () => void;
+  // 审计 4-中-12：拜入/辞别返回明确成功/失败结果，面板据结果显示文案
+  //（旧实现返回 void，操作后无任何反馈）。
+  onJoinSect: (sectId: string) => { success: boolean; message: string };
+  onLeaveSect: () => { success: boolean; message: string };
   onSectTask: () => string;
   onPromoteSectRank: () => string;
   onLearnTechnique: (techId: string) => string;
@@ -70,6 +72,12 @@ export const SectPanel: React.FC<SectPanelProps> = ({
           </div>
         </div>
 
+        {notice && (
+          <div className="px-4 py-3 text-xs bg-[#EFEAE0] dark:bg-[#191B1E] border border-stone-900/15 dark:border-stone-100/15 rounded-md">
+            {notice}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredSects.map((sect) => (
             <div
@@ -99,7 +107,7 @@ export const SectPanel: React.FC<SectPanelProps> = ({
 
               <button
                 type="button"
-                onClick={() => onJoinSect(sect.id)}
+                onClick={() => setNotice(onJoinSect(sect.id).message)}
                 className="w-full py-2.5 min-h-[40px] text-xs font-medium bg-[#A32C24] dark:bg-[#C84B3C] text-stone-50 rounded-md hover:opacity-90 transition-opacity"
               >
                 拜入{sect.name}
@@ -156,7 +164,7 @@ export const SectPanel: React.FC<SectPanelProps> = ({
 
           <button
             type="button"
-            onClick={onLeaveSect}
+            onClick={() => setNotice(onLeaveSect().message)}
             className="px-3.5 py-2 min-h-[40px] text-xs text-stone-500 hover:text-[#A32C24] dark:hover:text-[#E06C5E] transition-colors whitespace-nowrap"
           >
             辞别宗门

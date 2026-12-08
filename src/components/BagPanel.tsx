@@ -2,6 +2,10 @@ import React, { useState } from "react";
 import { ITEMS_CATALOG } from "../data/cultivationData";
 import { GameItem, PillQuality, PlayerState } from "../types/game";
 import { itemGradeLabel, pillGradeLabel } from "../utils/pillGrade";
+import {
+  pillToxicityQiPenaltyPct,
+  pillToxicityTribulationPenaltyPct,
+} from "../utils/gameCalculations";
 import { QUALITY_ORDER, effectivePillQualityCounts } from "../utils/pillQuality";
 import { compareItems } from "../utils/listSort";
 
@@ -41,6 +45,9 @@ export const BagPanel: React.FC<BagPanelProps> = ({
     });
 
   const pillToxicity = state.pillToxicity ?? 0;
+  // 丹毒渐进惩罚（每满 50 毒一档）：修炼速度 -10%/档、突破成功率 -2%/档。
+  const toxicityQiPenalty = pillToxicityQiPenaltyPct(pillToxicity);
+  const toxicityTribPenalty = pillToxicityTribulationPenaltyPct(pillToxicity);
   const buff = state.activeCombatBuff;
   const buffRemainingMs = buff ? buff.expiresAt - Date.now() : 0;
   const buffActive = Boolean(buff && buffRemainingMs > 0);
@@ -65,9 +72,9 @@ export const BagPanel: React.FC<BagPanelProps> = ({
         <span className={pillToxicity >= 100 ? "text-[#A32C24] dark:text-[#E06C5E] font-medium" : ""}>
           丹毒：<span className="font-num">{pillToxicity}/200</span>
           {pillToxicity >= 200
-            ? " · 走火入魔风险，突破成功率 -10%"
-            : pillToxicity >= 100
-              ? " · 经脉堵塞，修炼速度 -30%"
+            ? ` · 丹毒已满，暂不可服丹（解毒或待衰减）；修炼速度 -${toxicityQiPenalty}%、突破成功率 -${toxicityTribPenalty}%`
+            : pillToxicity >= 50
+              ? ` · 经脉渐滞，修炼速度 -${toxicityQiPenalty}%、突破成功率 -${toxicityTribPenalty}%`
               : ""}
         </span>
         {buffActive && (
